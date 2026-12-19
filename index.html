@@ -33,15 +33,18 @@
   </div>
   <div class="scoreBox">
     <div class="statCard statScore">
-      <span class="statLabel">SCORE</span>
+      <span class="statDecor" aria-hidden="true">★</span>
+      <span class="statLabel">スコア</span>
       <span id="score" class="statValue">0</span>
     </div>
     <div class="statCard statCombo" id="comboCard">
-      <span class="statLabel">COMBO</span>
+      <span class="statDecor" aria-hidden="true">♥</span>
+      <span class="statLabel">コンボ</span>
       <span id="combo" class="statValue">0</span>
     </div>
     <div class="statCard statTime" id="timeCard">
-      <span class="statLabel">TIME</span>
+      <span class="statDecor" aria-hidden="true">♪</span>
+      <span class="statLabel">タイム</span>
       <span id="time" class="statValue">60</span>
     </div>
   </div>
@@ -76,10 +79,14 @@
   <div class="panelRibbon">✦ IDOL LIVE GAME ✦</div>
   <h1>MaiPri</h1>
   <p>カードをカメラに見せると、まいまいが登場してライブがスタート！<br>曲に合わせて、光るカード枠へカードを動かしてね。</p>
-  <div class="buttons">
-    <button id="openSetupBtn" type="button" class="secondary">⚙ カメラ設定</button>
-    <button id="startCameraBtn">✦ ゲームスタート</button>
-    <button id="printBtn" class="secondary">♥ カードを印刷</button>
+  <div class="buttons startButtons">
+    <div class="startBtnRowPrimary">
+      <button id="startCameraBtn" class="btnStartMain">✦ ゲームスタート</button>
+    </div>
+    <div class="startBtnRowSub">
+      <button id="openSetupBtn" type="button" class="secondary">⚙ カメラ設定</button>
+      <button id="printBtn" class="secondary">♥ カードを印刷</button>
+    </div>
   </div>
 </section>
 
@@ -154,7 +161,7 @@
     <div id="resultText" class="resultStats"></div>
     <div class="buttons">
       <button id="againBtn">✦ もう1回ライブ</button>
-      <button id="resultPrintBtn" class="secondary">♥ カードを印刷</button>
+      <button id="resultTitleBtn" type="button" class="secondary">タイトルへもどる</button>
     </div>
   </div>
 </section>

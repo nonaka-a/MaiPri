@@ -1427,21 +1427,6 @@ function drawCameraOverlay() {
 
   if (mode === 'result') return;
 
-  overlayCtx.strokeStyle = 'rgba(255,255,255,.32)';
-  overlayCtx.lineWidth = 1.5;
-  overlayCtx.setLineDash([7, 9]);
-  [0.38, 0.62].forEach(v => {
-    overlayCtx.beginPath();
-    overlayCtx.moveTo(w * v, 0);
-    overlayCtx.lineTo(w * v, h);
-    overlayCtx.stroke();
-    overlayCtx.beginPath();
-    overlayCtx.moveTo(0, h * v);
-    overlayCtx.lineTo(w, h * v);
-    overlayCtx.stroke();
-  });
-  overlayCtx.setLineDash([]);
-
   const fresh = performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   marker.visible = debugMode || fresh;
   if (!marker.visible) return;

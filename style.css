@@ -128,57 +128,174 @@ body.mode-result .hud {
 .scoreBox {
   display: flex;
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
+  padding-top: 6px;
 }
 
 .statCard {
-  min-width: 104px;
-  padding: 8px 14px 9px;
-  border-radius: 18px;
-  border: 2.5px solid rgba(255, 255, 255, 0.96);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 238, 250, 0.84) 100%);
+  position: relative;
+  min-width: 112px;
+  padding: 12px 14px 8px;
+  border-radius: 22px;
+  border: 3px solid #ffffff;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 232, 247, 0.9) 100%);
   box-shadow:
-    0 8px 20px rgba(122, 56, 142, 0.22),
-    inset 0 2px 0 rgba(255, 255, 255, 0.95);
+    0 0 0 2.5px rgba(255, 130, 196, 0.45),
+    0 10px 22px rgba(122, 56, 142, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -3px 8px rgba(255, 175, 220, 0.35);
   text-align: center;
   backdrop-filter: blur(8px);
 }
 
+.statCard::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 12px;
+  right: 12px;
+  height: 36%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.statCard::after {
+  content: "✦";
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  font-size: 13px;
+  color: #fff6b8;
+  text-shadow: 0 0 6px rgba(255, 190, 48, 0.95), 0 0 12px rgba(255, 79, 163, 0.85);
+  pointer-events: none;
+}
+
+.statDecor {
+  position: absolute;
+  top: -11px;
+  left: -8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  transform: rotate(-10deg);
+  box-shadow: 0 4px 10px rgba(122, 56, 142, 0.32);
+}
+
 .statLabel {
-  display: block;
-  font-size: 10px;
+  position: relative;
+  display: inline-block;
+  margin-bottom: 3px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  background: linear-gradient(90deg, #ff78ba 0%, #9f7dff 100%);
+  color: #ffffff;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #9e5cb2;
-  margin-bottom: 1px;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(155, 114, 255, 0.28);
 }
 
 .statValue {
+  position: relative;
   display: block;
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 900;
   line-height: 1.05;
   color: var(--ink);
+  -webkit-text-stroke: 4px #ffffff;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 2px 0 rgba(122, 56, 142, 0.22));
   font-variant-numeric: tabular-nums;
 }
 
 .statScore {
-  min-width: 132px;
-  box-shadow: 0 0 0 2px rgba(255, 212, 82, 0.65), 0 8px 20px rgba(122, 56, 142, 0.24);
+  min-width: 142px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, #fffdf0 0%, #ffe6f3 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 212, 82, 0.92),
+    0 10px 24px rgba(176, 86, 128, 0.32),
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 8px rgba(255, 206, 84, 0.35);
 }
-.statScore .statLabel { color: #d18000; }
-.statScore .statValue { color: #d62f84; }
+.statScore .statDecor {
+  background: linear-gradient(135deg, #ffd859 0%, #ff9924 100%);
+}
+.statScore .statLabel {
+  background: linear-gradient(90deg, #ffb703 0%, #ff5ca8 100%);
+}
+.statScore .statValue {
+  color: #e62683;
+}
+
+.statCombo {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, #fff5fc 0%, #f1ddff 100%);
+  box-shadow:
+    0 0 0 2.5px rgba(255, 118, 190, 0.85),
+    0 10px 22px rgba(142, 62, 168, 0.28),
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 8px rgba(206, 152, 255, 0.35);
+}
+.statCombo .statDecor {
+  background: linear-gradient(135deg, #ff7eb6 0%, #ff3b8d 100%);
+}
+.statCombo .statLabel {
+  background: linear-gradient(90deg, #ff5ca8 0%, #b57bff 100%);
+}
+.statCombo .statValue {
+  color: #8437d4;
+}
+
+.statTime {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, #f0fcff 0%, #e7e2ff 100%);
+  box-shadow:
+    0 0 0 2.5px rgba(92, 225, 255, 0.9),
+    0 10px 22px rgba(72, 92, 178, 0.28),
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 8px rgba(120, 210, 255, 0.35);
+}
+.statTime .statDecor {
+  background: linear-gradient(135deg, #5ce1ff 0%, #7d6bff 100%);
+}
+.statTime .statLabel {
+  background: linear-gradient(90deg, #2ec4f1 0%, #8f6bff 100%);
+}
+.statTime .statValue {
+  color: #4f43c4;
+}
 
 .statCombo.hot {
-  background: linear-gradient(180deg, #fff8d6 0%, #ffd9ec 100%);
-  box-shadow: 0 0 0 2.5px var(--gold), 0 0 20px rgba(255, 196, 66, 0.65);
+  background: linear-gradient(180deg, #fff9d4 0%, #ffd4ec 100%);
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 24px rgba(255, 196, 66, 0.78),
+    inset 0 2px 0 #ffffff;
   animation: hudPop 0.32s ease;
 }
-.statCombo.hot .statValue { color: #ff3c8f; }
+.statCombo.hot .statValue { color: #ff2686; }
 
 .statTime.urgent {
   background: linear-gradient(180deg, #ffe3ef 0%, #ffbdd8 100%);
-  box-shadow: 0 0 0 2.5px #ff477e, 0 0 20px rgba(255, 71, 126, 0.6);
+  box-shadow:
+    0 0 0 3px #ff477e,
+    0 0 24px rgba(255, 71, 126, 0.72),
+    inset 0 2px 0 #ffffff;
   animation: hudUrgent 0.6s ease-in-out infinite alternate;
 }
 .statTime.urgent .statValue { color: #c80048; }
@@ -1349,5 +1466,86 @@ button.toggleChip.active:active {
   .setupButtons button {
     padding: 9px 14px;
     font-size: 13px;
+  }
+}
+
+/* ---------------- スタート画面 2段ボタン & HUDモバイル微調整 ---------------- */
+.startButtons {
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.startBtnRowPrimary {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.startBtnRowSub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+button.btnStartMain {
+  min-width: min(300px, 100%);
+  padding: 16px 38px;
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  box-shadow:
+    0 7px 0 var(--pink-deep),
+    0 0 0 4px rgba(255, 212, 82, 0.55),
+    0 14px 28px rgba(214, 47, 132, 0.36),
+    inset 0 2px 0 rgba(255, 255, 255, 0.62);
+}
+
+button.btnStartMain:active {
+  box-shadow:
+    0 2px 0 var(--pink-deep),
+    0 0 0 3px rgba(255, 212, 82, 0.55),
+    0 6px 14px rgba(214, 47, 132, 0.28);
+}
+
+@media (max-width: 760px) {
+  .scoreBox {
+    gap: 8px;
+    padding-top: 5px;
+  }
+  .statCard {
+    min-width: 68px;
+    padding: 9px 7px 5px;
+    border-radius: 15px;
+    border-width: 2.5px;
+  }
+  .statScore {
+    min-width: 86px;
+  }
+  .statDecor {
+    width: 18px;
+    height: 18px;
+    top: -8px;
+    left: -6px;
+    font-size: 9px;
+  }
+  .statCard::after {
+    font-size: 10px;
+    top: -6px;
+    right: 5px;
+  }
+  .statLabel {
+    padding: 1px 6px;
+    font-size: 9px;
+    letter-spacing: 0.02em;
+    margin-bottom: 2px;
+  }
+  .statValue {
+    font-size: 18px;
+    -webkit-text-stroke: 3px #ffffff;
+  }
+  button.btnStartMain {
+    padding: 14px 28px;
+    font-size: 18px;
   }
 }
