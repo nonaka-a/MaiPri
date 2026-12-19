@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MaiPri LIVE STAGE</title>
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<div class="ambientDecor" aria-hidden="true">
+  <span class="sparkle s1">✦</span>
+  <span class="sparkle s2">✧</span>
+  <span class="sparkle s3">✦</span>
+  <span class="sparkle s4">★</span>
+  <span class="sparkle s5">✧</span>
+  <span class="sparkle s6">✦</span>
+  <span class="sparkle s7">★</span>
+  <span class="sparkle s8">✧</span>
+</div>
+
+<div id="resultBackdrop" class="resultBackdrop" aria-hidden="true">
+  <div class="sunburst"></div>
+  <div class="spotlight sl1"></div>
+  <div class="spotlight sl2"></div>
+</div>
+<div id="stage"></div>
+<canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+<header class="hud">
+  <div class="brandBadge">
+    <div class="brandSub">✦ LIVE STAGE ✦</div>
+    <div class="title">MaiPri</div>
+  </div>
+  <div class="scoreBox">
+    <div class="statCard statScore">
+      <span class="statLabel">SCORE</span>
+      <span id="score" class="statValue">0</span>
+    </div>
+    <div class="statCard statCombo" id="comboCard">
+      <span class="statLabel">COMBO</span>
+      <span id="combo" class="statValue">0</span>
+    </div>
+    <div class="statCard statTime" id="timeCard">
+      <span class="statLabel">TIME</span>
+      <span id="time" class="statValue">60</span>
+    </div>
+  </div>
+</header>
+
+<div id="instruction"></div>
+<div id="feedback"></div>
+<div id="countdown" class="hidden"></div>
+<div id="status">「カメラ開始」を押して、印刷したカードのマーカーをカメラに向けてください。</div>
+<button id="quitBtn" class="quitBtn hidden" type="button">■ おわる</button>
+
+<div id="cameraWrap" class="flip-x">
+  <video id="cameraVideo" autoplay playsinline muted></video>
+  <canvas id="cameraOverlay" width="640" height="360"></canvas>
+  <div class="stageVignette" aria-hidden="true"></div>
+  <div class="stageCorner tl" aria-hidden="true">✦</div>
+  <div class="stageCorner tr" aria-hidden="true">✦</div>
+  <div class="stageCorner bl" aria-hidden="true">✧</div>
+  <div class="stageCorner br" aria-hidden="true">✧</div>
+  <div id="targetGuide" class="hidden" aria-hidden="true">
+    <div class="timingRing"></div>
+    <div class="cardFrame">
+      <span class="frameStar fs1">✦</span>
+      <span class="frameStar fs2">✦</span>
+      <span class="frameStar fs3">✧</span>
+      <div id="targetArrow">◇</div>
+    </div>
+  </div>
+</div>
+
+<section id="startPanel" class="panel">
+  <div class="panelRibbon">✦ IDOL LIVE GAME ✦</div>
+  <h1>MaiPri</h1>
+  <p>カードをカメラに見せると、まいまいが登場してライブがスタート！<br>曲に合わせて、光るカード枠へカードを動かしてね。</p>
+  <div class="buttons">
+    <button id="openSetupBtn" type="button" class="secondary">⚙ カメラ設定</button>
+    <button id="startCameraBtn">✦ ゲームスタート</button>
+    <button id="printBtn" class="secondary">♥ カードを印刷</button>
+  </div>
+</section>
+
+<section id="cameraSetupPanel" class="setupPanel hidden" aria-label="カメラセッティング">
+  <div class="setupHeader">
+    <div class="setupTitleWrap">
+      <span class="panelRibbon setupRibbon">✦ CAMERA SETUP ✦</span>
+      <h2 class="setupTitle">カメラセッティング</h2>
+    </div>
+    <p id="setupStatus" class="setupStatus">中央の枠（小さい四角）にカードのマーカーが合うように調整してね。</p>
+  </div>
+
+  <div class="setupControls">
+    <div class="setupField setupFieldCamera">
+      <label for="setupCameraSelect" class="setupLabel">使用カメラ</label>
+      <div class="cameraSelectRow">
+        <select id="setupCameraSelect" aria-label="セッティングで使用するカメラを選択">
+          <option value="">自動（標準カメラ）</option>
+        </select>
+        <button id="setupRefreshCameraBtn" type="button" class="ghost cameraRefreshBtn" title="カメラ一覧を取得・更新">↻</button>
+      </div>
+    </div>
+
+    <div class="setupField setupFieldFlip">
+      <span class="setupLabel">映像の反転</span>
+      <div class="setupToggleGroup">
+        <button id="flipXToggle" type="button" class="toggleChip active" aria-pressed="true">↔ 左右反転: ON</button>
+        <button id="flipYToggle" type="button" class="toggleChip" aria-pressed="false">↕ 上下反転: OFF</button>
+      </div>
+    </div>
+
+    <div class="setupField setupFieldBrightness">
+      <div class="setupLabelRow">
+        <label for="brightnessRange" class="setupLabel">明るさ</label>
+        <span id="brightnessValue" class="setupValue">72%</span>
+      </div>
+      <input id="brightnessRange" class="setupRange" type="range" min="0.3" max="2.0" step="0.05" value="0.72">
+    </div>
+
+    <div class="setupField setupFieldZoom">
+      <div class="setupLabelRow">
+        <label for="zoomRange" class="setupLabel">カメラサイズ（拡大・縮小）</label>
+        <span id="zoomValue" class="setupValue">100%</span>
+      </div>
+      <input id="zoomRange" class="setupRange setupRangeZoom" type="range" min="0.5" max="2.5" step="0.05" value="1.0">
+    </div>
+  </div>
+
+  <div class="buttons setupButtons">
+    <button id="setupSaveBtn" type="button" class="secondary">💾 設定を保存</button>
+    <button id="setupStartBtn" type="button">✦ この設定でスタート</button>
+    <button id="setupCloseBtn" type="button" class="ghost">もどる</button>
+  </div>
+</section>
+
+<section id="resultPanel" class="resultScreen hidden">
+  <div class="resultTop">
+    <div class="panelRibbon resultRibbon">★ LIVE FINISH ★</div>
+    <h1 id="resultTitle">けっかはっぴょう！</h1>
+    <div id="starRatingBox" class="starRatingBox">
+      <div id="resultStars" class="resultStars" aria-label="10段階評価"></div>
+      <div class="resultRatingMeta">
+        <span id="resultStarLabel" class="resultStarLabel"></span>
+        <span id="resultRank" class="resultRank"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultStageGap" class="resultStageGap" aria-hidden="true"></div>
+
+  <div class="resultBottom">
+    <div id="resultText" class="resultStats"></div>
+    <div class="buttons">
+      <button id="againBtn">✦ もう1回ライブ</button>
+      <button id="resultPrintBtn" class="secondary">♥ カードを印刷</button>
+    </div>
+  </div>
+</section>
+
+<div id="printSheet"></div>
+<audio id="bgm" src="bgm-poop.mp3" preload="auto"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="sound.js?v=4"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>
