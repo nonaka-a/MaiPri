@@ -1151,8 +1151,53 @@ async function ensureCameraStream(preferredDeviceId = cameraSettings.deviceId) {
   applyCameraSettings();
 }
 
+const charConfirmOverlayEl = $('charConfirmOverlay');
+const confirmCharGapEl = $('confirmCharGap');
+const confirmCharNameEl = $('confirmCharName');
+let confirmEnteredAt = 0;
+
+function hideConfirmOverlay() {
+  document.body.classList.remove('mode-confirm');
+  if (charConfirmOverlayEl) charConfirmOverlayEl.classList.add('hidden');
+}
+
+function enterConfirmMode(characterId) {
+  if (mode === 'confirm' || mode === 'countdown' || mode === 'playing') return;
+  const wasVisible = characterVisible;
+  selectCharacter(characterId, !wasVisible);
+  mode = 'confirm';
+  confirmEnteredAt = performance.now();
+  expression = 'happy';
+  drawFace();
+  jumpBoost = 0.85;
+  sparkleBurst = 0.95;
+  hideTargetGuide();
+  document.body.classList.remove('mode-result', 'mode-setup');
+  document.body.classList.add('mode-confirm');
+  if (charConfirmOverlayEl) {
+    charConfirmOverlayEl.style.setProperty('--char-accent', selectedCharacter.cardAccent);
+    charConfirmOverlayEl.style.setProperty('--char-accent2', selectedCharacter.cardAccent2);
+    charConfirmOverlayEl.style.setProperty('--char-light', selectedCharacter.cardLight);
+    charConfirmOverlayEl.style.setProperty('--char-dark', selectedCharacter.cardDark);
+    charConfirmOverlayEl.classList.remove('hidden');
+  }
+  if (confirmCharNameEl) {
+    confirmCharNameEl.textContent = selectedCharacter.name;
+  }
+}
+
+function confirmCharacterStart() {
+  if (mode !== 'confirm') return;
+  if (performance.now() - confirmEnteredAt < 250) return;
+  sfx.unlock();
+  sfx.playButton();
+  hideConfirmOverlay();
+  startCountdown(selectedCharacter.id);
+}
+
 function enterScanningMode() {
   debugMode = false;
+  hideConfirmOverlay();
   document.body.classList.remove('mode-result', 'mode-setup');
   $('startPanel').classList.add('hidden');
   resultPanelEl.classList.add('hidden');
@@ -1169,6 +1214,7 @@ function enterScanningMode() {
 
 async function openCameraSetup() {
   debugMode = false;
+  hideConfirmOverlay();
   document.body.classList.remove('mode-result');
   document.body.classList.add('mode-setup');
   $('startPanel').classList.add('hidden');
@@ -1388,7 +1434,8 @@ function detectMarker(now) {
 
   const found = detectMarkers(gray, detectCanvas.width, detectCanvas.height);
   if (!found.length) return;
-  const chosen = found.find(m => mode === 'playing' && m.id === selectedCharacter.id) || found[0];
+  const chosen = found.find(m => (mode === 'playing' || mode === 'confirm') && m.id === selectedCharacter.id) || found[0];
+  if (mode === 'confirm' && chosen.id !== selectedCharacter.id) return;
   const id = chosen.id;
   const corners = chosen.corners;
   const cx = corners.reduce((sum, pt) => sum + pt.x, 0) / 4;
@@ -1415,7 +1462,7 @@ function detectMarker(now) {
       selectCharacter(id, true);
       setStatus(CHARACTERS[id].name + ' のカードを読み取りました。そのまま少し待ってね。');
     } else if (performance.now() - marker.candidateSince >= CONFIG.scanStableMs) {
-      startCountdown(id);
+      enterConfirmMode(id);
     }
   }
 }
@@ -1425,7 +1472,7 @@ function drawCameraOverlay() {
   const h = overlayEl.height;
   overlayCtx.clearRect(0, 0, w, h);
 
-  if (mode === 'result') return;
+  if (mode === 'result' || mode === 'confirm') return;
 
   const fresh = performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   marker.visible = debugMode || fresh;
@@ -1493,6 +1540,7 @@ function updateHud(secondsLeft) {
 
 async function startCountdown(characterId) {
   if (mode === 'countdown' || mode === 'playing') return;
+  hideConfirmOverlay();
   document.body.classList.remove('mode-result');
   clearConfetti();
   selectCharacter(characterId, !characterVisible);
@@ -1769,6 +1817,7 @@ $('resultTitleBtn').addEventListener('click', () => {
   clearResultTimers();
   clearConfetti();
   resultRevealed = false;
+  hideConfirmOverlay();
   bgm.pause();
   bgm.currentTime = 0;
   document.body.classList.remove('mode-result', 'mode-setup');
@@ -1787,6 +1836,7 @@ $('againBtn').addEventListener('click', () => {
   sfx.playButton();
   clearResultTimers();
   clearConfetti();
+  hideConfirmOverlay();
   resultRevealed = false;
   document.body.classList.remove('mode-result');
   resultPanelEl.classList.add('hidden');
@@ -1800,6 +1850,12 @@ $('againBtn').addEventListener('click', () => {
     setStatus('マーカーが映るようにカードを持って、中央の枠（左下の小さい四角）に合わせてください。');
   }
 });
+
+if (charConfirmOverlayEl) {
+  charConfirmOverlayEl.addEventListener('click', () => {
+    confirmCharacterStart();
+  });
+}
 
 quitBtnEl.addEventListener('click', () => {
   sfx.unlock();
@@ -1816,6 +1872,11 @@ document.addEventListener('click', () => {
 const keyState = {};
 addEventListener('keydown', e => {
   sfx.unlock();
+  if (mode === 'confirm' && !e.repeat && (e.key === 'Enter' || e.code === 'Space' || e.key === ' ')) {
+    e.preventDefault();
+    confirmCharacterStart();
+    return;
+  }
   if (!debugMode) return;
   keyState[e.key] = true;
   if (e.key.startsWith('Arrow')) e.preventDefault();
@@ -1847,6 +1908,14 @@ function animate(now) {
   if (mode === 'scanning' && marker.candidateId !== null &&
       performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
     marker.candidateId = null;
+  } else if (mode === 'confirm' &&
+      performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
+    hideConfirmOverlay();
+    hideCharacter();
+    marker.candidateId = null;
+    mode = 'scanning';
+    showTargetGuide(0.5, 0.5, '◇');
+    setStatus('カードのマーカーを、中央の枠（' + getMarkerPositionGuideText() + 'の小さい四角）に合わせて見せてください。');
   }
   updateDebugMarker();
   drawCameraOverlay();
@@ -1896,6 +1965,21 @@ function animate(now) {
       goalX = p.x;
       goalY = p.y;
       goalScale = 1.15;
+    } else if (mode === 'confirm') {
+      const gapRect = confirmCharGapEl ? confirmCharGapEl.getBoundingClientRect() : null;
+      if (gapRect && gapRect.width > 0 && gapRect.height > 0) {
+        const p = viewportToWorld(
+          gapRect.left + gapRect.width * 0.5,
+          gapRect.top + gapRect.height * 0.58
+        );
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = Math.min(1.62, Math.max(1.02, gapRect.height / 180));
+      } else {
+        goalX = 0;
+        goalY = 0.12;
+        goalScale = 1.42;
+      }
     } else if (mode === 'playing') {
       const spot = chooseCharacterSpot(true);
       const p = normalizedToWorld(spot.x, spot.y);
@@ -1931,7 +2015,7 @@ function animate(now) {
     sparkleBurst = Math.max(0, sparkleBurst - dt * (mode === 'result' ? 1.15 : 1.9));
 
     const isCelebrate = mode === 'result' && resultRevealed;
-    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? 1 : 0.45);
+    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? 1 : (mode === 'confirm' ? 0.72 : 0.45));
     const celebrateHop = isCelebrate ? Math.pow(Math.abs(Math.sin(t * 5.2)), 1.4) * 0.42 : 0;
 
     const danceOffsetX = Math.sin(beatPhase * Math.PI) * 0.12 * danceAmount;

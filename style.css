@@ -408,19 +408,7 @@ body.mode-result .hud {
   animation: targetPulse 0.6s ease-in-out infinite alternate;
 }
 
-/* 基準マーカー枠はゲーム基準位置（左下）に固定し、カメラ映像の反転で合わせる */
-#targetGuide .cardFrame::after {
-  content: "";
-  position: absolute;
-  left: 6.5%;
-  bottom: 4.5%;
-  width: 27%;
-  aspect-ratio: 1;
-  border: 4px solid rgba(255, 212, 82, 0.95);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 0 12px rgba(255, 212, 82, 0.6);
-}
+/* 基準カード枠のみ表示 */
 
 #cameraWrap.flip-x #cameraVideo {
   transform: scaleX(-1);
@@ -1547,5 +1535,198 @@ button.btnStartMain:active {
   button.btnStartMain {
     padding: 14px 28px;
     font-size: 18px;
+  }
+}
+
+/* ---------------- キャラ決定確認画面 ---------------- */
+body.mode-confirm #status {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+body.mode-confirm .stageVignette {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 245, 252, 0.34) 0%, rgba(162, 92, 224, 0.42) 55%, rgba(56, 22, 86, 0.68) 100%),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.55),
+    inset 0 0 36px rgba(255, 112, 185, 0.35);
+}
+
+.charConfirmOverlay {
+  --char-accent: #ff4fa3;
+  --char-accent2: #ffd452;
+  --char-light: #fff0f8;
+  --char-dark: #7f1249;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(68px, 11vh, 108px) 16px clamp(26px, 5.5vh, 54px);
+  cursor: pointer;
+  user-select: none;
+  background: transparent;
+}
+
+.confirmTop {
+  pointer-events: none;
+  animation: confirmDropIn 0.42s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+.confirmRibbon {
+  margin: 0;
+  padding: 6px 22px;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6), 0 8px 20px rgba(96, 36, 128, 0.32);
+}
+
+.confirmCharGap {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 180px;
+  pointer-events: none;
+}
+
+.confirmBottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: min(620px, calc(100vw - 24px));
+  text-align: center;
+  pointer-events: none;
+  animation: confirmPopUp 0.48s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+.confirmCharName {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 30px;
+  border-radius: 999px;
+  border: 4px solid #ffffff;
+  background:
+    radial-gradient(circle at 18% 15%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #ffffff 0%, var(--char-light) 100%);
+  color: var(--char-dark);
+  font-size: clamp(26px, 4.4vw, 40px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  box-shadow:
+    0 0 0 4px var(--char-accent),
+    0 0 0 8px rgba(255, 255, 255, 0.55),
+    0 12px 28px rgba(64, 24, 92, 0.36),
+    inset 0 -3px 8px rgba(255, 190, 224, 0.3);
+}
+
+.confirmCharName::before,
+.confirmCharName::after {
+  content: "★";
+  font-size: 0.62em;
+  color: var(--char-accent2);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9), 0 0 10px var(--char-accent2);
+}
+
+.confirmQuestion {
+  margin: 2px 0 0;
+  font-size: clamp(24px, 3.8vw, 36px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  color: #ff2f92;
+  -webkit-text-stroke: 8px #ffffff;
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(0 5px 0 rgba(190, 24, 108, 0.8))
+    drop-shadow(0 0 18px rgba(255, 224, 120, 0.95));
+  animation: confirmFloat 1.5s ease-in-out infinite alternate;
+}
+
+.confirmHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(90deg, rgba(67, 36, 80, 0.84) 0%, rgba(122, 58, 152, 0.84) 100%);
+  box-shadow: 0 8px 20px rgba(45, 20, 62, 0.3);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  backdrop-filter: blur(6px);
+}
+
+.hintBadge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  background: linear-gradient(180deg, #ff99cb 0%, #ff4fa3 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.3;
+  box-shadow: 0 2px 0 #c82274;
+}
+
+.hintSep {
+  color: #ffd9ec;
+  font-size: 12px;
+}
+
+.hintText {
+  margin-left: 2px;
+  color: #fff6c9;
+  font-size: 13px;
+}
+
+@keyframes confirmDropIn {
+  from { opacity: 0; transform: translateY(-18px) scale(0.88); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes confirmPopUp {
+  from { opacity: 0; transform: translateY(22px) scale(0.86); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes confirmFloat {
+  from { transform: translateY(0) scale(0.99); }
+  to { transform: translateY(-5px) scale(1.02); }
+}
+
+@media (max-width: 760px) {
+  .charConfirmOverlay {
+    padding: 74px 12px 24px;
+  }
+  .confirmCharGap {
+    min-height: 140px;
+  }
+  .confirmCharName {
+    padding: 8px 22px;
+    border-width: 3px;
+    box-shadow:
+      0 0 0 3px var(--char-accent),
+      0 0 0 6px rgba(255, 255, 255, 0.55),
+      0 10px 22px rgba(64, 24, 92, 0.34);
+  }
+  .confirmQuestion {
+    -webkit-text-stroke: 6px #ffffff;
+  }
+  .confirmHint {
+    font-size: 12px;
+    padding: 7px 14px;
+  }
+  .hintBadge {
+    font-size: 11px;
+    padding: 2px 8px;
   }
 }

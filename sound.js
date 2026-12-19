@@ -7,6 +7,7 @@
 window.Sound = (() => {
   let ctx = null;
   let masterGain = null;
+  let compressor = null;
   let lastHopAt = 0;
 
   function ensureContext() {
@@ -15,8 +16,19 @@ window.Sound = (() => {
     if (!ctx) {
       ctx = new AudioCtx();
       masterGain = ctx.createGain();
-      masterGain.gain.value = 0.32;
-      masterGain.connect(ctx.destination);
+      masterGain.gain.value = 0.85;
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -12;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 6;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.12;
+        masterGain.connect(compressor);
+        compressor.connect(ctx.destination);
+      } else {
+        masterGain.connect(ctx.destination);
+      }
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
