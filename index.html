@@ -73,6 +73,27 @@
       <div id="targetArrow">◇</div>
     </div>
   </div>
+
+  <div id="traceOverlay" class="traceOverlay hidden" aria-hidden="true">
+    <div class="traceBadge">
+      <span id="traceShapeIcon" class="traceShapeIcon">♥</span>
+      <span id="traceShapeName" class="traceShapeName">ハート</span>
+      <span class="traceBadgeText">をなぞってね！</span>
+    </div>
+    <svg id="traceSvg" class="traceSvg" viewBox="0 0 160 90">
+      <path id="traceGuideGlow" class="traceGuideGlow" d="" />
+      <path id="traceGuidePath" class="traceGuidePath" d="" />
+      <path id="traceProgressPath" class="traceProgressPath" d="" />
+      <g id="tracePointsLayer"></g>
+    </svg>
+  </div>
+
+  <div id="phaseBanner" class="phaseBanner hidden" aria-hidden="true">
+    <div id="phaseBannerRibbon" class="panelRibbon phaseBannerRibbon">✦ SPECIAL TIME ✦</div>
+    <div id="phaseBannerTitle" class="phaseBannerTitle">形をなぞってね</div>
+    <div id="phaseBannerSub" class="phaseBannerSub">カードをうごかしてキラキラさせよう！</div>
+    <div id="phaseBannerCount" class="phaseBannerCount">5</div>
+  </div>
 </div>
 
 <section id="startPanel" class="panel">

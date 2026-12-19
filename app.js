@@ -9,7 +9,11 @@
 const CONFIG = {
   bpm: 120,
   firstBeatOffset: 0,
-  gameSeconds: 60,
+  gameSeconds: 90,
+  normal1End: 30,
+  interval1End: 35,
+  traceEnd: 55,
+  interval2End: 60,
   instructionSeconds: 2.2,
   scanStableMs: 500,
   markerLostGraceMs: 650
@@ -1478,22 +1482,6 @@ function drawCameraOverlay() {
   marker.visible = debugMode || fresh;
   if (!marker.visible) return;
 
-  if (marker.corners && !debugMode) {
-    overlayCtx.beginPath();
-    marker.corners.forEach((p, i) => {
-      const x = p.x * w;
-      const y = p.y * h;
-      if (i === 0) overlayCtx.moveTo(x, y); else overlayCtx.lineTo(x, y);
-    });
-    overlayCtx.closePath();
-    overlayCtx.strokeStyle = '#ffd452';
-    overlayCtx.lineWidth = 6;
-    overlayCtx.stroke();
-    overlayCtx.strokeStyle = '#ff4fa3';
-    overlayCtx.lineWidth = 3;
-    overlayCtx.stroke();
-  }
-
   const px = marker.x * w;
   const py = marker.y * h;
   overlayCtx.beginPath();
@@ -1516,6 +1504,284 @@ function clearResultTimers() {
   resultStarTimers = [];
 }
 
+const traceOverlayEl = $('traceOverlay');
+const traceShapeIconEl = $('traceShapeIcon');
+const traceShapeNameEl = $('traceShapeName');
+const traceGuideGlowEl = $('traceGuideGlow');
+const traceGuidePathEl = $('traceGuidePath');
+const traceProgressPathEl = $('traceProgressPath');
+const tracePointsLayerEl = $('tracePointsLayer');
+const phaseBannerEl = $('phaseBanner');
+const phaseBannerRibbonEl = $('phaseBannerRibbon');
+const phaseBannerTitleEl = $('phaseBannerTitle');
+const phaseBannerSubEl = $('phaseBannerSub');
+const phaseBannerCountEl = $('phaseBannerCount');
+
+let liveStartedAt = 0;
+let liveElapsedSec = 0;
+let livePhase = '';
+let lastBannerCount = -1;
+let traceShapeIndex = 0;
+let traceCheckpoints = [];
+let traceGuidePoints = [];
+let traceProgress = 0;
+let traceCompleting = false;
+let traceNextTimer = 0;
+
+function buildHeartShape() {
+  const cx = 80;
+  const cy = 50;
+  const s = 1.6;
+  const guide = [];
+  for (let i = 0; i < 48; i++) {
+    const t = (i / 48) * Math.PI * 2;
+    const x = cx + 16 * Math.pow(Math.sin(t), 3) * s;
+    const y = cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s;
+    guide.push({ x, y });
+  }
+  const checkpoints = [];
+  for (let i = 0; i < 12; i++) {
+    const idx = Math.round((i / 12) * 48) % 48;
+    const p = guide[idx];
+    checkpoints.push({ x: p.x, y: p.y, nx: p.x / 160, ny: p.y / 90 });
+  }
+  return { key: 'heart', name: 'ハート', icon: '♥', guide, checkpoints };
+}
+
+function buildDiamondShape() {
+  const cx = 80;
+  const cy = 53;
+  const r = 24;
+  const verts = [
+    { x: cx, y: cy - r },
+    { x: cx + r, y: cy },
+    { x: cx, y: cy + r },
+    { x: cx - r, y: cy }
+  ];
+  const checkpoints = [];
+  for (let side = 0; side < 4; side++) {
+    const a = verts[side];
+    const b = verts[(side + 1) % 4];
+    for (let k = 0; k < 3; k++) {
+      const f = k / 3;
+      const x = a.x + (b.x - a.x) * f;
+      const y = a.y + (b.y - a.y) * f;
+      checkpoints.push({ x, y, nx: x / 160, ny: y / 90 });
+    }
+  }
+  return { key: 'diamond', name: 'ダイヤ', icon: '◇', guide: verts, checkpoints };
+}
+
+const TRACE_SHAPES = [buildHeartShape(), buildDiamondShape()];
+
+function pointsToSvgPath(pts, closed = true) {
+  if (!pts.length) return '';
+  let d = 'M ' + pts[0].x.toFixed(2) + ' ' + pts[0].y.toFixed(2);
+  for (let i = 1; i < pts.length; i++) {
+    d += ' L ' + pts[i].x.toFixed(2) + ' ' + pts[i].y.toFixed(2);
+  }
+  if (closed) d += ' Z';
+  return d;
+}
+
+function showPhaseBanner(ribbon, title, sub, isLastSpurt = false) {
+  if (!phaseBannerEl) return;
+  phaseBannerRibbonEl.textContent = ribbon;
+  phaseBannerTitleEl.textContent = title;
+  phaseBannerSubEl.textContent = sub;
+  phaseBannerEl.classList.toggle('lastSpurt', isLastSpurt);
+  phaseBannerEl.classList.remove('hidden');
+}
+
+function hidePhaseBanner() {
+  if (phaseBannerEl) phaseBannerEl.classList.add('hidden');
+  lastBannerCount = -1;
+}
+
+function hideTraceOverlay() {
+  clearTimeout(traceNextTimer);
+  traceCompleting = false;
+  traceCheckpoints = [];
+  traceGuidePoints = [];
+  traceProgress = 0;
+  if (traceOverlayEl) {
+    traceOverlayEl.classList.remove('complete');
+    traceOverlayEl.classList.add('hidden');
+  }
+}
+
+function renderTraceProgress() {
+  if (!tracePointsLayerEl || !traceProgressPathEl) return;
+  const len = traceCheckpoints.length;
+  if (!len) return;
+
+  if (traceProgress <= 0) {
+    traceProgressPathEl.setAttribute('d', '');
+  } else if (traceProgress >= len) {
+    traceProgressPathEl.setAttribute('d', pointsToSvgPath(traceGuidePoints, true));
+  } else {
+    const subPts = traceCheckpoints.slice(0, traceProgress);
+    traceProgressPathEl.setAttribute('d', pointsToSvgPath(subPts, false));
+  }
+
+  const activeIdx = traceProgress < len ? traceProgress : -1;
+  const svgNs = 'http://www.w3.org/2000/svg';
+  tracePointsLayerEl.innerHTML = '';
+
+  traceCheckpoints.forEach((cp, i) => {
+    const isDone = i < traceProgress;
+    const isActive = i === activeIdx;
+
+    if (isActive) {
+      const ring = document.createElementNS(svgNs, 'circle');
+      ring.setAttribute('class', 'traceActiveRing');
+      ring.setAttribute('cx', cp.x.toFixed(2));
+      ring.setAttribute('cy', cp.y.toFixed(2));
+      ring.setAttribute('r', '5.6');
+      tracePointsLayerEl.appendChild(ring);
+    }
+
+    const dot = document.createElementNS(svgNs, 'circle');
+    dot.setAttribute('class', 'tracePoint' + (isDone ? ' done' : '') + (isActive ? ' active' : ''));
+    dot.setAttribute('cx', cp.x.toFixed(2));
+    dot.setAttribute('cy', cp.y.toFixed(2));
+    dot.setAttribute('r', isActive ? '4.0' : (isDone ? '2.4' : '2.0'));
+    tracePointsLayerEl.appendChild(dot);
+
+    if (isActive) {
+      const star = document.createElementNS(svgNs, 'text');
+      star.setAttribute('class', 'traceActiveStar');
+      star.setAttribute('x', cp.x.toFixed(2));
+      star.setAttribute('y', cp.y.toFixed(2));
+      star.textContent = '★';
+      tracePointsLayerEl.appendChild(star);
+    }
+  });
+}
+
+function startTraceShape(index) {
+  const shape = TRACE_SHAPES[index % TRACE_SHAPES.length];
+  clearTimeout(traceNextTimer);
+  traceCompleting = false;
+  traceGuidePoints = shape.guide;
+  traceCheckpoints = shape.checkpoints;
+  traceProgress = 0;
+
+  if (traceShapeIconEl) traceShapeIconEl.textContent = shape.icon;
+  if (traceShapeNameEl) traceShapeNameEl.textContent = shape.name;
+  const d = pointsToSvgPath(shape.guide, true);
+  if (traceGuideGlowEl) traceGuideGlowEl.setAttribute('d', d);
+  if (traceGuidePathEl) traceGuidePathEl.setAttribute('d', d);
+  if (traceOverlayEl) {
+    traceOverlayEl.classList.remove('complete', 'hidden');
+  }
+  renderTraceProgress();
+}
+
+function updateTrace() {
+  if (mode !== 'playing' || livePhase !== 'trace' || traceCompleting) return;
+  const fresh = debugMode || performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
+  if (!fresh || !traceCheckpoints.length) return;
+
+  const len = traceCheckpoints.length;
+  const hitRadius = 0.14;
+  let hit = false;
+
+  const checkIndices = [traceProgress];
+  if (traceProgress > 0 && traceProgress + 1 < len) {
+    checkIndices.push(traceProgress + 1);
+  }
+
+  for (const idx of checkIndices) {
+    const cp = traceCheckpoints[idx % len];
+    if (Math.hypot(marker.x - cp.nx, marker.y - cp.ny) <= hitRadius) {
+      traceProgress = idx + 1;
+      hit = true;
+      break;
+    }
+  }
+
+  if (!hit) return;
+
+  if (traceProgress < len) {
+    score += 50;
+    jumpBoost = Math.max(jumpBoost, 0.35);
+    sparkleBurst = Math.max(sparkleBurst, 0.42);
+    sfx.playStarPop(traceProgress % 10);
+    renderTraceProgress();
+    return;
+  }
+
+  traceProgress = len;
+  traceCompleting = true;
+  combo += 1;
+  maxCombo = Math.max(maxCombo, combo);
+  successCount += 1;
+  score += 300 + Math.min(combo, 20) * 10;
+  jumpBoost = 1.1;
+  sparkleBurst = 1.2;
+  sfx.playSuccess(combo);
+  comboCardEl.classList.remove('hot');
+  void comboCardEl.offsetWidth;
+  if (combo >= 2) comboCardEl.classList.add('hot');
+  if (traceOverlayEl) traceOverlayEl.classList.add('complete');
+  renderTraceProgress();
+  showFeedback('きらきらクリア！ ★', true);
+
+  traceNextTimer = setTimeout(() => {
+    if (mode !== 'playing' || livePhase !== 'trace') return;
+    traceShapeIndex = (traceShapeIndex + 1) % TRACE_SHAPES.length;
+    startTraceShape(traceShapeIndex);
+  }, 520);
+}
+
+function getLivePhase(elapsedSec) {
+  if (elapsedSec < CONFIG.normal1End) return 'normal1';
+  if (elapsedSec < CONFIG.interval1End) return 'interval1';
+  if (elapsedSec < CONFIG.traceEnd) return 'trace';
+  if (elapsedSec < CONFIG.interval2End) return 'interval2';
+  return 'normal2';
+}
+
+function setLivePhase(nextPhase) {
+  if (nextPhase === livePhase) return;
+  livePhase = nextPhase;
+  lastBannerCount = -1;
+
+  if (nextPhase === 'normal1') {
+    hidePhaseBanner();
+    hideTraceOverlay();
+    nextCommand();
+  } else if (nextPhase === 'interval1') {
+    hideTargetGuide();
+    hideTraceOverlay();
+    currentCommand = null;
+    commandJudged = true;
+    showPhaseBanner('✦ SPECIAL TIME ✦', '形をなぞってね', 'ハートやダイヤをなぞってキラキラさせよう！', false);
+    sfx.playAppear();
+  } else if (nextPhase === 'trace') {
+    hidePhaseBanner();
+    hideTargetGuide();
+    currentCommand = null;
+    commandJudged = true;
+    traceShapeIndex = 0;
+    startTraceShape(traceShapeIndex);
+    sfx.playStart();
+  } else if (nextPhase === 'interval2') {
+    hideTraceOverlay();
+    hideTargetGuide();
+    currentCommand = null;
+    commandJudged = true;
+    showPhaseBanner('✦ LAST SPURT ✦', 'ラストスパート！', 'もうすぐ通常ライブにもどるよ！', true);
+    sfx.playAppear();
+  } else if (nextPhase === 'normal2') {
+    hidePhaseBanner();
+    hideTraceOverlay();
+    sfx.playStart();
+    nextCommand();
+  }
+}
+
 function resetScore() {
   score = 0;
   combo = 0;
@@ -1525,6 +1791,10 @@ function resetScore() {
   currentCommand = null;
   commandJudged = true;
   lastCommandKey = '';
+  livePhase = '';
+  liveElapsedSec = 0;
+  hideTraceOverlay();
+  hidePhaseBanner();
   comboCardEl.classList.remove('hot');
   timeCardEl.classList.remove('urgent');
   updateHud(CONFIG.gameSeconds);
@@ -1566,6 +1836,7 @@ async function startPlaying() {
   mode = 'playing';
   quitBtnEl.classList.remove('hidden');
   sfx.playStart();
+  bgm.loop = true;
   bgm.currentTime = 0;
   try {
     await bgm.play();
@@ -1573,8 +1844,10 @@ async function startPlaying() {
     console.warn('BGM再生に失敗', err);
     setStatus('曲の再生がブロックされました。画面を一度クリックしてください。');
   }
-  commandStartedAt = bgm.currentTime;
-  nextCommand();
+  liveStartedAt = performance.now();
+  liveElapsedSec = 0;
+  livePhase = '';
+  setLivePhase('normal1');
 }
 
 function nextCommand() {
@@ -1584,7 +1857,7 @@ function nextCommand() {
   } while (cmd.key === lastCommandKey);
   lastCommandKey = cmd.key;
   currentCommand = cmd;
-  commandStartedAt = bgm.currentTime;
+  commandStartedAt = liveElapsedSec;
   commandJudged = false;
   showTargetGuide(cmd.x, cmd.y, cmd.arrow);
   chooseCharacterSpot(true);
@@ -1726,11 +1999,14 @@ function finishGame() {
   mode = 'result';
   quitBtnEl.classList.add('hidden');
   document.body.classList.add('mode-result');
+  bgm.loop = false;
   bgm.pause();
   sfx.playFinish();
   expression = 'happy';
   drawFace();
   hideTargetGuide();
+  hideTraceOverlay();
+  hidePhaseBanner();
   comboCardEl.classList.remove('hot');
   timeCardEl.classList.remove('urgent');
 
@@ -1818,6 +2094,9 @@ $('resultTitleBtn').addEventListener('click', () => {
   clearConfetti();
   resultRevealed = false;
   hideConfirmOverlay();
+  hideTraceOverlay();
+  hidePhaseBanner();
+  bgm.loop = false;
   bgm.pause();
   bgm.currentTime = 0;
   document.body.classList.remove('mode-result', 'mode-setup');
@@ -1837,6 +2116,8 @@ $('againBtn').addEventListener('click', () => {
   clearResultTimers();
   clearConfetti();
   hideConfirmOverlay();
+  hideTraceOverlay();
+  hidePhaseBanner();
   resultRevealed = false;
   document.body.classList.remove('mode-result');
   resultPanelEl.classList.add('hidden');
@@ -1847,7 +2128,7 @@ $('againBtn').addEventListener('click', () => {
     mode = 'scanning';
     marker.candidateId = null;
     showTargetGuide(0.5, 0.5, '◇');
-    setStatus('マーカーが映るようにカードを持って、中央の枠（左下の小さい四角）に合わせてください。');
+    setStatus('マーカーが映るようにカードを持って、中央の枠に合わせてください。');
   }
 });
 
@@ -1925,16 +2206,36 @@ function animate(now) {
 
   let beatPhase = t * CONFIG.bpm / 60;
   if (mode === 'playing') {
-    beatPhase = Math.max(0, bgm.currentTime - CONFIG.firstBeatOffset) * CONFIG.bpm / 60;
-    const left = CONFIG.gameSeconds - bgm.currentTime;
+    liveElapsedSec = (now - liveStartedAt) / 1000;
+    beatPhase = Math.max(0, liveElapsedSec - CONFIG.firstBeatOffset) * CONFIG.bpm / 60;
+    const left = CONFIG.gameSeconds - liveElapsedSec;
     updateHud(left);
-    if (currentCommand && !commandJudged) {
-      const progress = Math.min(1, Math.max(0,
-        (bgm.currentTime - commandStartedAt) / CONFIG.instructionSeconds));
-      timingRingEl.style.transform = 'scale(' + (1.28 - progress * 0.28) + ')';
+
+    const nextPhase = getLivePhase(liveElapsedSec);
+    if (nextPhase !== livePhase) {
+      setLivePhase(nextPhase);
     }
-    judgeCommand(bgm.currentTime);
-    if (left <= 0 || bgm.ended) finishGame();
+
+    if (livePhase === 'normal1' || livePhase === 'normal2') {
+      if (currentCommand && !commandJudged) {
+        const progress = Math.min(1, Math.max(0,
+          (liveElapsedSec - commandStartedAt) / CONFIG.instructionSeconds));
+        timingRingEl.style.transform = 'scale(' + (1.28 - progress * 0.28) + ')';
+      }
+      judgeCommand(liveElapsedSec);
+    } else if (livePhase === 'interval1' || livePhase === 'interval2') {
+      const endSec = livePhase === 'interval1' ? CONFIG.interval1End : CONFIG.interval2End;
+      const remain = Math.max(1, Math.ceil(endSec - liveElapsedSec));
+      if (remain !== lastBannerCount) {
+        lastBannerCount = remain;
+        if (phaseBannerCountEl) phaseBannerCountEl.textContent = String(remain);
+        sfx.playCountdown();
+      }
+    } else if (livePhase === 'trace') {
+      updateTrace();
+    }
+
+    if (left <= 0) finishGame();
     if (!debugMode && performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
       setStatus('カードが見えていません。マーカーをカメラに向けてね。');
     } else {
@@ -1981,11 +2282,18 @@ function animate(now) {
         goalScale = 1.42;
       }
     } else if (mode === 'playing') {
-      const spot = chooseCharacterSpot(true);
-      const p = normalizedToWorld(spot.x, spot.y);
-      goalX = p.x;
-      goalY = p.y;
-      goalScale = 1.16;
+      if (livePhase === 'trace' || livePhase === 'interval1' || livePhase === 'interval2') {
+        const p = normalizedToWorld(0.84, 0.62);
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = 0.98;
+      } else {
+        const spot = chooseCharacterSpot(true);
+        const p = normalizedToWorld(spot.x, spot.y);
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = 1.16;
+      }
     } else if (mode === 'result') {
       const gapRect = resultStageGapEl.getBoundingClientRect();
       if (gapRect.width > 0 && gapRect.height > 0) {
