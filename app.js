@@ -1527,21 +1527,23 @@ let traceGuidePoints = [];
 let traceProgress = 0;
 let traceCompleting = false;
 let traceNextTimer = 0;
+let nextCommandTimer = 0;
 
 function buildHeartShape() {
   const cx = 80;
-  const cy = 50;
-  const s = 1.6;
+  const cy = 47;
+  const sx = 2.35;
+  const sy = 2.12;
   const guide = [];
-  for (let i = 0; i < 48; i++) {
-    const t = (i / 48) * Math.PI * 2;
-    const x = cx + 16 * Math.pow(Math.sin(t), 3) * s;
-    const y = cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s;
+  for (let i = 0; i < 72; i++) {
+    const t = (i / 72) * Math.PI * 2;
+    const x = cx + 16 * Math.pow(Math.sin(t), 3) * sx;
+    const y = cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sy;
     guide.push({ x, y });
   }
   const checkpoints = [];
-  for (let i = 0; i < 12; i++) {
-    const idx = Math.round((i / 12) * 48) % 48;
+  for (let i = 0; i < 24; i++) {
+    const idx = i * 3;
     const p = guide[idx];
     checkpoints.push({ x: p.x, y: p.y, nx: p.x / 160, ny: p.y / 90 });
   }
@@ -1550,20 +1552,21 @@ function buildHeartShape() {
 
 function buildDiamondShape() {
   const cx = 80;
-  const cy = 53;
-  const r = 24;
+  const cy = 51;
+  const rx = 38;
+  const ry = 33;
   const verts = [
-    { x: cx, y: cy - r },
-    { x: cx + r, y: cy },
-    { x: cx, y: cy + r },
-    { x: cx - r, y: cy }
+    { x: cx, y: cy - ry },
+    { x: cx + rx, y: cy },
+    { x: cx, y: cy + ry },
+    { x: cx - rx, y: cy }
   ];
   const checkpoints = [];
   for (let side = 0; side < 4; side++) {
     const a = verts[side];
     const b = verts[(side + 1) % 4];
-    for (let k = 0; k < 3; k++) {
-      const f = k / 3;
+    for (let k = 0; k < 6; k++) {
+      const f = k / 6;
       const x = a.x + (b.x - a.x) * f;
       const y = a.y + (b.y - a.y) * f;
       checkpoints.push({ x, y, nx: x / 160, ny: y / 90 });
@@ -1637,7 +1640,7 @@ function renderTraceProgress() {
       ring.setAttribute('class', 'traceActiveRing');
       ring.setAttribute('cx', cp.x.toFixed(2));
       ring.setAttribute('cy', cp.y.toFixed(2));
-      ring.setAttribute('r', '5.6');
+      ring.setAttribute('r', '5.2');
       tracePointsLayerEl.appendChild(ring);
     }
 
@@ -1645,7 +1648,7 @@ function renderTraceProgress() {
     dot.setAttribute('class', 'tracePoint' + (isDone ? ' done' : '') + (isActive ? ' active' : ''));
     dot.setAttribute('cx', cp.x.toFixed(2));
     dot.setAttribute('cy', cp.y.toFixed(2));
-    dot.setAttribute('r', isActive ? '4.0' : (isDone ? '2.4' : '2.0'));
+    dot.setAttribute('r', isActive ? '3.8' : (isDone ? '2.0' : '1.55'));
     tracePointsLayerEl.appendChild(dot);
 
     if (isActive) {
@@ -1684,12 +1687,15 @@ function updateTrace() {
   if (!fresh || !traceCheckpoints.length) return;
 
   const len = traceCheckpoints.length;
-  const hitRadius = 0.14;
+  const hitRadius = 0.12;
   let hit = false;
 
   const checkIndices = [traceProgress];
   if (traceProgress > 0 && traceProgress + 1 < len) {
     checkIndices.push(traceProgress + 1);
+  }
+  if (traceProgress > 0 && traceProgress + 2 < len) {
+    checkIndices.push(traceProgress + 2);
   }
 
   for (const idx of checkIndices) {
@@ -1704,7 +1710,7 @@ function updateTrace() {
   if (!hit) return;
 
   if (traceProgress < len) {
-    score += 50;
+    score += 30;
     jumpBoost = Math.max(jumpBoost, 0.35);
     sparkleBurst = Math.max(sparkleBurst, 0.42);
     sfx.playStarPop(traceProgress % 10);
@@ -1747,6 +1753,7 @@ function setLivePhase(nextPhase) {
   if (nextPhase === livePhase) return;
   livePhase = nextPhase;
   lastBannerCount = -1;
+  clearTimeout(nextCommandTimer);
 
   if (nextPhase === 'normal1') {
     hidePhaseBanner();
@@ -1783,6 +1790,7 @@ function setLivePhase(nextPhase) {
 }
 
 function resetScore() {
+  clearTimeout(nextCommandTimer);
   score = 0;
   combo = 0;
   maxCombo = 0;
@@ -1851,6 +1859,7 @@ async function startPlaying() {
 }
 
 function nextCommand() {
+  if (mode !== 'playing' || (livePhase !== 'normal1' && livePhase !== 'normal2')) return;
   let cmd;
   do {
     cmd = COMMANDS[Math.floor(Math.random() * COMMANDS.length)];
@@ -1864,7 +1873,7 @@ function nextCommand() {
 }
 
 function judgeCommand(nowSec) {
-  if (mode !== 'playing' || !currentCommand || commandJudged) return;
+  if (mode !== 'playing' || (livePhase !== 'normal1' && livePhase !== 'normal2') || !currentCommand || commandJudged) return;
   const fresh = debugMode || performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   if (fresh && currentCommand.test(marker)) {
     commandJudged = true;
@@ -1880,7 +1889,10 @@ function judgeCommand(nowSec) {
     if (combo >= 2) comboCardEl.classList.add('hot');
     targetGuideEl.classList.add('success');
     showFeedback(combo >= 5 ? 'パーフェクト！ ★' : 'グレート！ ♪', true);
-    setTimeout(() => { if (mode === 'playing') nextCommand(); }, 420);
+    clearTimeout(nextCommandTimer);
+    nextCommandTimer = setTimeout(() => {
+      if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
+    }, 420);
     return;
   }
   if (nowSec - commandStartedAt >= CONFIG.instructionSeconds) {
@@ -1891,7 +1903,10 @@ function judgeCommand(nowSec) {
     comboCardEl.classList.remove('hot');
     targetGuideEl.classList.add('miss');
     showFeedback('ナイストライ！', false);
-    setTimeout(() => { if (mode === 'playing') nextCommand(); }, 420);
+    clearTimeout(nextCommandTimer);
+    nextCommandTimer = setTimeout(() => {
+      if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
+    }, 420);
   }
 }
 
@@ -1996,6 +2011,7 @@ function runResultPresentation(stars) {
 }
 
 function finishGame() {
+  clearTimeout(nextCommandTimer);
   mode = 'result';
   quitBtnEl.classList.add('hidden');
   document.body.classList.add('mode-result');
@@ -2283,10 +2299,10 @@ function animate(now) {
       }
     } else if (mode === 'playing') {
       if (livePhase === 'trace' || livePhase === 'interval1' || livePhase === 'interval2') {
-        const p = normalizedToWorld(0.84, 0.62);
+        const p = normalizedToWorld(0.88, 0.68);
         goalX = p.x;
         goalY = p.y;
-        goalScale = 0.98;
+        goalScale = 0.88;
       } else {
         const spot = chooseCharacterSpot(true);
         const p = normalizedToWorld(spot.x, spot.y);
