@@ -1713,6 +1713,7 @@ function updateTrace() {
     score += 30;
     jumpBoost = Math.max(jumpBoost, 0.35);
     sparkleBurst = Math.max(sparkleBurst, 0.42);
+    if (window.LiveStage3D) window.LiveStage3D.triggerBurst(0.45);
     sfx.playStarPop(traceProgress % 10);
     renderTraceProgress();
     return;
@@ -1726,6 +1727,7 @@ function updateTrace() {
   score += 300 + Math.min(combo, 20) * 10;
   jumpBoost = 1.1;
   sparkleBurst = 1.2;
+  if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.25);
   sfx.playSuccess(combo);
   comboCardEl.classList.remove('hot');
   void comboCardEl.offsetWidth;
@@ -1883,6 +1885,7 @@ function judgeCommand(nowSec) {
     score += 100 + Math.min(combo, 20) * 10;
     jumpBoost = 1;
     sparkleBurst = 1;
+    if (window.LiveStage3D) window.LiveStage3D.triggerBurst(combo >= 5 ? 1.15 : 0.85);
     sfx.playSuccess(combo);
     comboCardEl.classList.remove('hot');
     void comboCardEl.offsetWidth;
@@ -2259,6 +2262,20 @@ function animate(now) {
     }
   }
 
+  const stage3dActive = mode === 'confirm' || mode === 'countdown' || mode === 'playing';
+  document.body.classList.toggle('mode-stage3d', stage3dActive);
+  if (window.LiveStage3D) {
+    window.LiveStage3D.update({
+      active: stage3dActive,
+      dt,
+      t,
+      beatPhase,
+      phase: livePhase,
+      mode,
+      character: selectedCharacter
+    });
+  }
+
   if (maimai && characterVisible) {
     blinkTimer -= dt;
     if (blinkTimer <= 0) {
@@ -2412,4 +2429,5 @@ addEventListener('resize', () => {
   camera3d.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   resizeConfettiCanvas();
+  if (window.LiveStage3D) window.LiveStage3D.resize();
 });

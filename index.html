@@ -56,6 +56,8 @@
 <div id="status">「カメラ開始」を押して、印刷したカードのマーカーをカメラに向けてください。</div>
 <button id="quitBtn" class="quitBtn hidden" type="button">■ おわる</button>
 
+<div id="liveStageBg" class="liveStageBg" aria-hidden="true"></div>
+
 <div id="cameraWrap" class="flip-x">
   <video id="cameraVideo" autoplay playsinline muted></video>
   <canvas id="cameraOverlay" width="640" height="360"></canvas>
@@ -211,6 +213,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="sound.js?v=4"></script>
+<script src="liveStage3d.js?v=1"></script>
 <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -312,6 +312,26 @@ body.mode-result .hud {
 
 #instruction { display: none; }
 
+/* ---------------- 3Dライブステージ背景 ---------------- */
+.liveStageBg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.42s ease;
+}
+
+.liveStageBg.active {
+  opacity: 1;
+}
+
+.liveStageBg canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* ---------------- カメラ枠 ---------------- */
 #cameraWrap {
   position: fixed;
@@ -325,6 +345,12 @@ body.mode-result .hud {
   background:
     radial-gradient(circle at 50% 42%, #4a2a66 0%, #2a183b 65%, #1d102a 100%);
   box-shadow: 0 0 60px rgba(130, 58, 168, 0.3);
+  transition: background 0.38s ease, box-shadow 0.38s ease;
+}
+
+body.mode-stage3d #cameraWrap {
+  background: transparent;
+  box-shadow: none;
 }
 
 #cameraVideo {
@@ -334,6 +360,11 @@ body.mode-result .hud {
   transform-origin: center center;
   transform: scaleX(-1);
   filter: brightness(0.72) contrast(1.04) saturate(0.95);
+  transition: opacity 0.38s ease;
+}
+
+body.mode-stage3d #cameraVideo {
+  opacity: 0.30;
 }
 
 #cameraOverlay {
@@ -354,6 +385,14 @@ body.mode-result .hud {
     radial-gradient(ellipse at 50% 100%, rgba(255, 112, 185, 0.2) 0%, rgba(255, 112, 185, 0) 38%),
     inset 0 0 0 4px rgba(255, 255, 255, 0.4),
     inset 0 0 28px rgba(143, 107, 255, 0.28);
+}
+
+body.mode-stage3d .stageVignette {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 42%),
+    radial-gradient(ellipse at 50% 100%, rgba(255, 168, 224, 0.22) 0%, rgba(255, 168, 224, 0) 38%),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.55),
+    inset 0 0 24px rgba(255, 148, 214, 0.24);
 }
 
 .stageCorner {
@@ -1547,9 +1586,9 @@ body.mode-confirm #status {
 
 body.mode-confirm .stageVignette {
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(255, 245, 252, 0.34) 0%, rgba(162, 92, 224, 0.42) 55%, rgba(56, 22, 86, 0.68) 100%),
-    inset 0 0 0 4px rgba(255, 255, 255, 0.55),
-    inset 0 0 36px rgba(255, 112, 185, 0.35);
+    radial-gradient(ellipse at 50% 42%, rgba(255, 252, 255, 0.16) 0%, rgba(255, 186, 232, 0.14) 58%, rgba(168, 112, 232, 0.26) 100%),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.68),
+    inset 0 0 36px rgba(255, 148, 214, 0.32);
 }
 
 .charConfirmOverlay {
