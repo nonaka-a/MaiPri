@@ -234,10 +234,25 @@
   </div>
 </section>
 
+<section id="devCatalogOverlay" class="devCatalogOverlay hidden" aria-label="開発者用キャラクター・カード一覧">
+  <div class="devCatalogHeader">
+    <div>
+      <div class="devCatalogTag">DEV ONLY · タイトルで [9] キー</div>
+      <h2 class="devCatalogTitle">キャラモデル・カード・キラキラパワー一覧</h2>
+    </div>
+    <div class="devCatalogActions">
+      <span id="devCatalogCount" class="devCatalogCount">0件</span>
+      <button id="devCatalogCloseBtn" type="button" class="ghost devCatalogCloseBtn">× とじる</button>
+    </div>
+  </div>
+  <div id="devCatalogGrid" class="devCatalogGrid"></div>
+</section>
+
 <div id="printSheet"></div>
 <audio id="bgm" preload="auto"></audio>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="cards.js?v=1"></script>
 <script src="sound.js?v=4"></script>
 <script src="liveStage3d.js?v=1"></script>
 <script src="app.js?v=4"></script>

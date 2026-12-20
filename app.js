@@ -3,7 +3,7 @@
 /*
   MaiPri prototype
   - 四角マーカー（4×4）でキャラクターIDとカード位置を読み取る
-  - まいまいの見た目は球体＋顔テクスチャ＋羽
+  - まいまいの見た目は球体＋顔テクスチャ＋羽＋衣装フック
   - アイドル風のステージリング・キラキラ・回避移動・SE・全画面10段階採点・紙吹雪
 */
 const CONFIG = {
@@ -65,64 +65,8 @@ const SONGS = [
   }
 ];
 
-const CHARACTERS = [
-  {
-    id: 0,
-    name: 'あかまいまい',
-    body: '#f23b3b',
-    cheek: 'rgba(255,130,150,.45)',
-    mouth: '#4a0b0b',
-    tongue: '#8f1d1d',
-    outline: 0x3b0d0c,
-    cardAccent: '#ff4d6d',
-    cardAccent2: '#ffb703',
-    cardLight: '#fff0f3',
-    cardDark: '#8a1228',
-    ringColor: 0xff6b8b
-  },
-  {
-    id: 1,
-    name: 'きいろまいまい',
-    body: '#ffd32c',
-    cheek: 'rgba(255,128,96,.52)',
-    mouth: '#8f251b',
-    tongue: '#d9483b',
-    outline: 0x4a2b08,
-    cardAccent: '#f5a600',
-    cardAccent2: '#ff6ba3',
-    cardLight: '#fffbe6',
-    cardDark: '#7a4400',
-    ringColor: 0xffd452
-  },
-  {
-    id: 2,
-    name: 'むらさきまいまい',
-    body: '#9b5de5',
-    cheek: 'rgba(255,170,220,.5)',
-    mouth: '#35104f',
-    tongue: '#d96bb5',
-    outline: 0x2c1245,
-    cardAccent: '#8e5cff',
-    cardAccent2: '#48cae4',
-    cardLight: '#f5efff',
-    cardDark: '#3f1675',
-    ringColor: 0xb185ff
-  },
-  {
-    id: 3,
-    name: 'ぴんくまいまい',
-    body: '#ff7eb6',
-    cheek: 'rgba(255,105,150,.5)',
-    mouth: '#641231',
-    tongue: '#e94f8a',
-    outline: 0x57122d,
-    cardAccent: '#ff4fa3',
-    cardAccent2: '#c77dff',
-    cardLight: '#fff0f8',
-    cardDark: '#7f1249',
-    ringColor: 0xff80c2
-  }
-];
+const CARD_DATA = window.CardData;
+const CHARACTERS = CARD_DATA.CATALOG;
 
 const COMMANDS = [
   { key: 'left',   x: 0.18, y: 0.5,  arrow: '←', test: p => p.x < 0.38 },
@@ -180,7 +124,12 @@ const songConfirmTitleEl = $('songConfirmTitle');
 const songPlayBtnEl = $('songPlayBtn');
 const songCancelBtnEl = $('songCancelBtn');
 
-let mode = 'idle'; // idle | scanning | confirm | songSelect | countdown | playing | result | setup
+const devCatalogOverlayEl = $('devCatalogOverlay');
+const devCatalogGridEl = $('devCatalogGrid');
+const devCatalogCountEl = $('devCatalogCount');
+const devCatalogCloseBtnEl = $('devCatalogCloseBtn');
+
+let mode = 'idle'; // idle | scanning | confirm | songSelect | countdown | playing | result | setup | devCatalog
 let debugMode = false;
 let cameraStream = null;
 let selectedCharacter = CHARACTERS[0];
@@ -602,12 +551,11 @@ function chooseCharacterSpot(allowHopSe = false) {
   return STAGE_SPOTS[bestIdx];
 }
 
-function drawFace() {
-  if (!faceCtx) return;
-  const ctx = faceCtx;
+function drawFaceOnCanvas(ctx, texture, character, expr = 'normal', blinking = false) {
+  if (!ctx || !texture || !character) return;
   const w = 1024;
   const h = 512;
-  const c = selectedCharacter;
+  const c = character;
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = c.body;
   ctx.fillRect(0, 0, w, h);
@@ -622,7 +570,7 @@ function drawFace() {
 
   const eyeY = cy - 24;
   const eyeOffsetX = 48;
-  if (isBlinking) {
+  if (blinking) {
     ctx.strokeStyle = '#330808';
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
@@ -645,9 +593,9 @@ function drawFace() {
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(ex - 7, eyeY - 8, expression === 'happy' ? 8.5 : 7, 0, Math.PI * 2);
+      ctx.arc(ex - 7, eyeY - 8, expr === 'happy' ? 8.5 : 7, 0, Math.PI * 2);
       ctx.fill();
-      if (expression === 'happy') {
+      if (expr === 'happy') {
         ctx.beginPath();
         ctx.arc(ex + 7, eyeY + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -656,8 +604,8 @@ function drawFace() {
   }
 
   const mouthY = cy + 20;
-  const mouthW = expression === 'happy' ? 66 : 58;
-  const mouthH = expression === 'happy' ? 38 : 32;
+  const mouthW = expr === 'happy' ? 66 : 58;
+  const mouthH = expr === 'happy' ? 38 : 32;
   ctx.lineWidth = 8;
   ctx.strokeStyle = '#330808';
   ctx.lineJoin = 'round';
@@ -679,7 +627,11 @@ function drawFace() {
   ctx.fill();
   ctx.restore();
 
-  faceTexture.needsUpdate = true;
+  texture.needsUpdate = true;
+}
+
+function drawFace() {
+  drawFaceOnCanvas(faceCtx, faceTexture, selectedCharacter, expression, isBlinking);
 }
 
 function createWingGeometry() {
@@ -702,53 +654,82 @@ function createWingGeometry() {
   return geo;
 }
 
-function createMaimai() {
-  if (maimai) scene.remove(maimai);
-  maimai = new THREE.Group();
-  maimai.scale.setScalar(charScale);
-  maimai.position.set(charBaseX, charBaseY, 0);
+// 衣装・アクセサリ差し替え用フック（outfitKey ごとに3Dパーツを追加する）
+function attachOutfitParts(group, card) {
+  const outfitKey = card && card.outfitKey ? card.outfitKey : 'default';
+  if (outfitKey === 'default') return;
+  // 今後、衣装キーに応じたリボン・ティアラ・ドレスパーツ等をここに追加する
+}
 
-  faceCanvas = document.createElement('canvas');
-  faceCanvas.width = 1024;
-  faceCanvas.height = 512;
-  faceCtx = faceCanvas.getContext('2d');
-  faceTexture = new THREE.CanvasTexture(faceCanvas);
-  faceTexture.encoding = THREE.sRGBEncoding;
-  drawFace();
+function buildMaimaiModel(card, expr = 'normal', blinking = false) {
+  const group = new THREE.Group();
+
+  const fCanvas = document.createElement('canvas');
+  fCanvas.width = 1024;
+  fCanvas.height = 512;
+  const fCtx = fCanvas.getContext('2d');
+  const fTexture = new THREE.CanvasTexture(fCanvas);
+  fTexture.encoding = THREE.sRGBEncoding;
+  drawFaceOnCanvas(fCtx, fTexture, card, expr, blinking);
 
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(0.6, 36, 36),
-    new THREE.MeshBasicMaterial({ map: faceTexture })
+    new THREE.MeshBasicMaterial({ map: fTexture })
   );
   body.rotation.y = -Math.PI / 2;
-  maimai.add(body);
+  group.add(body);
 
   const outline = new THREE.Mesh(
     new THREE.SphereGeometry(0.6 * 1.075, 32, 32),
-    new THREE.MeshBasicMaterial({ color: selectedCharacter.outline, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: card.outline, side: THREE.BackSide })
   );
-  maimai.add(outline);
+  group.add(outline);
 
   const wingGeo = createWingGeometry();
   const wingMat = new THREE.MeshToonMaterial({ color: 0xf4f9ff });
   const wingOutlineMat = new THREE.MeshBasicMaterial({ color: 0x465275, side: THREE.BackSide });
 
-  leftWingPivot = new THREE.Group();
-  leftWingPivot.position.set(-0.14, 0.12, -0.52);
-  leftWingPivot.add(new THREE.Mesh(wingGeo, wingMat));
+  const lWing = new THREE.Group();
+  lWing.position.set(-0.14, 0.12, -0.52);
+  lWing.add(new THREE.Mesh(wingGeo, wingMat));
   const leftOut = new THREE.Mesh(wingGeo, wingOutlineMat);
   leftOut.scale.set(1.08, 1.08, 1.28);
-  leftWingPivot.add(leftOut);
-  maimai.add(leftWingPivot);
+  lWing.add(leftOut);
+  group.add(lWing);
 
-  rightWingPivot = new THREE.Group();
-  rightWingPivot.position.set(0.14, 0.12, -0.52);
-  rightWingPivot.scale.x = -1;
-  rightWingPivot.add(new THREE.Mesh(wingGeo, wingMat));
+  const rWing = new THREE.Group();
+  rWing.position.set(0.14, 0.12, -0.52);
+  rWing.scale.x = -1;
+  rWing.add(new THREE.Mesh(wingGeo, wingMat));
   const rightOut = new THREE.Mesh(wingGeo, wingOutlineMat);
   rightOut.scale.set(1.08, 1.08, 1.28);
-  rightWingPivot.add(rightOut);
-  maimai.add(rightWingPivot);
+  rWing.add(rightOut);
+  group.add(rWing);
+
+  attachOutfitParts(group, card);
+
+  return {
+    group,
+    faceCanvas: fCanvas,
+    faceCtx: fCtx,
+    faceTexture: fTexture,
+    leftWingPivot: lWing,
+    rightWingPivot: rWing
+  };
+}
+
+function createMaimai() {
+  if (maimai) scene.remove(maimai);
+  const built = buildMaimaiModel(selectedCharacter, expression, isBlinking);
+  maimai = built.group;
+  faceCanvas = built.faceCanvas;
+  faceCtx = built.faceCtx;
+  faceTexture = built.faceTexture;
+  leftWingPivot = built.leftWingPivot;
+  rightWingPivot = built.rightWingPivot;
+
+  maimai.scale.setScalar(charScale);
+  maimai.position.set(charBaseX, charBaseY, 0);
 
   outerRingMat.color.setHex(selectedCharacter.ringColor);
   scene.add(maimai);
@@ -1000,12 +981,7 @@ function startSelectedSong() {
 
 /* ---------------- カメラとマーカー認識 ----------------
    ArUco系の四角マーカー（黒枠＋内側4×4コード）を自前で検出する。 */
-const MARKER_CODES = [
-  ['0001','0010','0110','1110'],
-  ['1010','1011','1001','0010'],
-  ['0101','0100','1100','0111'],
-  ['1011','0101','1101','1100']
-].map(rows => rows.join('').split('').map(Number));
+const MARKER_CODES = CARD_DATA.MARKER_CODES;
 
 function rotateCode(bits) {
   const out = new Array(16);
@@ -1762,7 +1738,7 @@ function drawCameraOverlay() {
   const h = overlayEl.height;
   overlayCtx.clearRect(0, 0, w, h);
 
-  if (mode === 'result' || mode === 'confirm' || mode === 'songSelect') return;
+  if (mode === 'result' || mode === 'confirm' || mode === 'songSelect' || mode === 'devCatalog') return;
 
   const fresh = performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   marker.visible = debugMode || fresh;
@@ -2052,7 +2028,7 @@ function updateTrace() {
   if (!hit) return;
 
   if (traceProgress < len) {
-    score += 30;
+    score += CARD_DATA.calcScoreWithPower(30, selectedCharacter.kirakiraPower);
     jumpBoost = Math.max(jumpBoost, 0.35);
     sparkleBurst = Math.max(sparkleBurst, 0.42);
     if (window.LiveStage3D) window.LiveStage3D.triggerBurst(0.45);
@@ -2066,7 +2042,7 @@ function updateTrace() {
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
   successCount += 1;
-  score += 300 + Math.min(combo, 20) * 10;
+  score += CARD_DATA.calcScoreWithPower(300 + Math.min(combo, 20) * 10, selectedCharacter.kirakiraPower);
   jumpBoost = 1.1;
   sparkleBurst = 1.2;
   if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.25);
@@ -2254,7 +2230,7 @@ function judgeCommand(nowSec) {
     combo += 1;
     maxCombo = Math.max(maxCombo, combo);
     successCount += 1;
-    score += 100 + Math.min(combo, 20) * 10;
+    score += CARD_DATA.calcScoreWithPower(100 + Math.min(combo, 20) * 10, selectedCharacter.kirakiraPower);
     jumpBoost = 1;
     sparkleBurst = 1;
     if (window.LiveStage3D) window.LiveStage3D.triggerBurst(combo >= 5 ? 1.15 : 0.85);
@@ -2409,7 +2385,7 @@ function finishGame() {
   setStatus('もう1回遊ぶ場合は「もう1回ライブ」を押して、カードをカメラに見せてください。');
 }
 
-/* ---------------- 印刷用カード ---------------- */
+/* ---------------- 印刷用カード & 開発者用一覧 ---------------- */
 function drawMarkerCanvas(canvas, id) {
   const ctx = canvas.getContext('2d');
   const cell = canvas.width / 6;
@@ -2426,39 +2402,45 @@ function drawMarkerCanvas(canvas, id) {
   }
 }
 
+function createCardElement(c, markerCanvasId = '') {
+  const card = document.createElement('div');
+  card.className = 'printCard';
+  card.style.setProperty('--card-accent', c.cardAccent);
+  card.style.setProperty('--card-accent2', c.cardAccent2);
+  card.style.setProperty('--card-light', c.cardLight);
+  card.style.setProperty('--card-dark', c.cardDark);
+  const idAttr = markerCanvasId ? ' id="' + markerCanvasId + '"' : '';
+  card.innerHTML =
+    '<div class="printCardInner">' +
+      '<div class="cardHeader">' +
+        '<span class="cardHeaderStar">✦</span>' +
+        '<span class="cardLogo">MaiPri</span>' +
+        '<span class="cardHeaderStar">✦</span>' +
+      '</div>' +
+      '<div class="drawArea">' +
+        '<span class="areaDecor tl">✦</span>' +
+        '<span class="areaDecor tr">♥</span>' +
+        '<span class="areaDecor bl">✧</span>' +
+        '<span class="areaDecor br">✦</span>' +
+      '</div>' +
+      '<div class="cardBottom">' +
+        '<div class="cardMeta">' +
+          '<div class="cardTag">IDOL CARD</div>' +
+          '<div class="cardName">' + c.name + '</div>' +
+          '<div class="cardStars">★ ★ ★</div>' +
+        '</div>' +
+        '<div class="markerBox"><canvas' + idAttr + ' width="360" height="360"></canvas></div>' +
+      '</div>' +
+    '</div>';
+  return card;
+}
+
 function buildPrintCards() {
   const sheet = $('printSheet');
   if (sheet.dataset.built) return;
   sheet.dataset.built = '1';
   CHARACTERS.forEach(c => {
-    const card = document.createElement('div');
-    card.className = 'printCard';
-    card.style.setProperty('--card-accent', c.cardAccent);
-    card.style.setProperty('--card-accent2', c.cardAccent2);
-    card.style.setProperty('--card-light', c.cardLight);
-    card.style.setProperty('--card-dark', c.cardDark);
-    card.innerHTML =
-      '<div class="printCardInner">' +
-        '<div class="cardHeader">' +
-          '<span class="cardHeaderStar">✦</span>' +
-          '<span class="cardLogo">MaiPri</span>' +
-          '<span class="cardHeaderStar">✦</span>' +
-        '</div>' +
-        '<div class="drawArea">' +
-          '<span class="areaDecor tl">✦</span>' +
-          '<span class="areaDecor tr">♥</span>' +
-          '<span class="areaDecor bl">✧</span>' +
-          '<span class="areaDecor br">✦</span>' +
-        '</div>' +
-        '<div class="cardBottom">' +
-          '<div class="cardMeta">' +
-            '<div class="cardTag">IDOL CARD</div>' +
-            '<div class="cardName">' + c.name + '</div>' +
-            '<div class="cardStars">★ ★ ★</div>' +
-          '</div>' +
-          '<div class="markerBox"><canvas id="marker-' + c.id + '" width="360" height="360"></canvas></div>' +
-        '</div>' +
-      '</div>';
+    const card = createCardElement(c, 'marker-' + c.id);
     sheet.appendChild(card);
     drawMarkerCanvas(document.getElementById('marker-' + c.id), c.id);
   });
@@ -2467,6 +2449,155 @@ function buildPrintCards() {
 function printCards() {
   buildPrintCards();
   setTimeout(() => window.print(), 80);
+}
+
+// 開発者用一覧の3Dプレビュー（WebGLコンテキストは共有1つのみ使用）
+const DEV_PREVIEW_SIZE = 240;
+let devPreviewRenderer = null;
+let devPreviewScene = null;
+let devPreviewCamera = null;
+let devCatalogEntries = [];
+
+function ensureDevPreviewRenderer() {
+  if (devPreviewRenderer) return true;
+  try {
+    devPreviewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    devPreviewRenderer.setPixelRatio(1);
+    devPreviewRenderer.setSize(DEV_PREVIEW_SIZE, DEV_PREVIEW_SIZE);
+    devPreviewRenderer.outputEncoding = THREE.sRGBEncoding;
+    devPreviewRenderer.setClearColor(0x000000, 0);
+
+    devPreviewScene = new THREE.Scene();
+    devPreviewScene.add(new THREE.AmbientLight(0xffffff, 0.98));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.65);
+    dl.position.set(2, 4, 5);
+    devPreviewScene.add(dl);
+
+    devPreviewCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
+    devPreviewCamera.position.set(0, 0.15, 3.3);
+    devPreviewCamera.lookAt(0, 0, 0);
+    return true;
+  } catch (err) {
+    console.warn('開発者一覧の3Dプレビュー初期化に失敗', err);
+    return false;
+  }
+}
+
+function buildDevCatalog() {
+  if (!devCatalogGridEl || devCatalogGridEl.dataset.built) return;
+  devCatalogGridEl.dataset.built = '1';
+  devCatalogEntries = [];
+  if (devCatalogCountEl) {
+    devCatalogCountEl.textContent = CHARACTERS.length + '件';
+  }
+  const has3d = ensureDevPreviewRenderer();
+
+  CHARACTERS.forEach(c => {
+    const item = document.createElement('article');
+    item.className = 'devCardRow';
+
+    const modelWrap = document.createElement('div');
+    modelWrap.className = 'devModelBox';
+    const previewCanvas = document.createElement('canvas');
+    previewCanvas.className = 'devModelCanvas';
+    previewCanvas.width = DEV_PREVIEW_SIZE;
+    previewCanvas.height = DEV_PREVIEW_SIZE;
+    modelWrap.appendChild(previewCanvas);
+    const modelLabel = document.createElement('span');
+    modelLabel.className = 'devModelOutfit';
+    modelLabel.textContent = 'outfit: ' + c.outfitKey;
+    modelWrap.appendChild(modelLabel);
+
+    const cardWrap = document.createElement('div');
+    cardWrap.className = 'devCardPreviewWrap';
+    const cardScaler = document.createElement('div');
+    cardScaler.className = 'devCardScaler';
+    const cardEl = createCardElement(c);
+    cardScaler.appendChild(cardEl);
+    cardWrap.appendChild(cardScaler);
+    const markerCanvas = cardEl.querySelector('canvas');
+    if (markerCanvas) drawMarkerCanvas(markerCanvas, c.id);
+
+    const mult = CARD_DATA.getScoreMultiplier(c.kirakiraPower).toFixed(2);
+    const infoWrap = document.createElement('div');
+    infoWrap.className = 'devCardInfo';
+    infoWrap.innerHTML =
+      '<div class="devInfoTitle">' +
+        '<span class="devIdBadge">ID ' + c.id + '</span>' +
+        '<span class="devCharName">' + c.displayName + '</span>' +
+      '</div>' +
+      '<dl class="devInfoList">' +
+        '<div><dt>キャラ素体</dt><dd>' + c.name + ' (charId: ' + c.characterId + ')</dd></div>' +
+        '<div><dt>衣装 / キー</dt><dd>' + c.costumeName + ' / <code>' + c.outfitKey + '</code></dd></div>' +
+        '<div><dt>レアリティ</dt><dd>' + '★'.repeat(c.rarity) + ' (' + c.rarity + ')</dd></div>' +
+        '<div class="devPowerRow"><dt>キラキラパワー</dt><dd><strong>' + c.kirakiraPower + '</strong><span class="devMultBadge">×' + mult + '</span></dd></div>' +
+        '<div><dt>カラー</dt><dd class="devSwatches">' +
+          '<span title="body: ' + c.body + '" style="background:' + c.body + '"></span>' +
+          '<span title="accent: ' + c.cardAccent + '" style="background:' + c.cardAccent + '"></span>' +
+          '<span title="accent2: ' + c.cardAccent2 + '" style="background:' + c.cardAccent2 + '"></span>' +
+          '<span title="light: ' + c.cardLight + '" style="background:' + c.cardLight + '"></span>' +
+          '<span title="dark: ' + c.cardDark + '" style="background:' + c.cardDark + '"></span>' +
+        '</dd></div>' +
+      '</dl>';
+
+    item.appendChild(modelWrap);
+    item.appendChild(cardWrap);
+    item.appendChild(infoWrap);
+    devCatalogGridEl.appendChild(item);
+
+    if (has3d) {
+      const built = buildMaimaiModel(c, 'happy', false);
+      built.group.visible = false;
+      devPreviewScene.add(built.group);
+      devCatalogEntries.push({
+        card: c,
+        canvas: previewCanvas,
+        ctx: previewCanvas.getContext('2d'),
+        group: built.group,
+        leftWingPivot: built.leftWingPivot,
+        rightWingPivot: built.rightWingPivot
+      });
+    }
+  });
+}
+
+function renderDevCatalogPreviews(t) {
+  if (!devPreviewRenderer || !devCatalogEntries.length) return;
+  for (let i = 0; i < devCatalogEntries.length; i++) {
+    const entry = devCatalogEntries[i];
+    const g = entry.group;
+    g.visible = true;
+    g.rotation.y = Math.sin(t * 0.9 + i * 0.65) * 0.52 + (t * 0.35);
+    g.rotation.z = Math.sin(t * 1.4 + i) * 0.05;
+    g.position.y = Math.sin(t * 2.1 + i * 0.8) * 0.08;
+    const flap = Math.sin(t * 7.5 + i) * 0.35;
+    if (entry.leftWingPivot && entry.rightWingPivot) {
+      entry.leftWingPivot.rotation.y = -0.58 + flap * 0.62;
+      entry.rightWingPivot.rotation.y = 0.58 - flap * 0.62;
+    }
+    devPreviewRenderer.render(devPreviewScene, devPreviewCamera);
+    entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
+    entry.ctx.drawImage(devPreviewRenderer.domElement, 0, 0);
+    g.visible = false;
+  }
+}
+
+function openDevCatalog() {
+  if (mode !== 'idle') return;
+  buildDevCatalog();
+  mode = 'devCatalog';
+  document.body.classList.add('mode-dev-catalog');
+  $('startPanel').classList.add('hidden');
+  if (devCatalogOverlayEl) devCatalogOverlayEl.classList.remove('hidden');
+  renderDevCatalogPreviews(performance.now() / 1000);
+}
+
+function closeDevCatalog() {
+  if (mode !== 'devCatalog') return;
+  mode = 'idle';
+  document.body.classList.remove('mode-dev-catalog');
+  if (devCatalogOverlayEl) devCatalogOverlayEl.classList.add('hidden');
+  $('startPanel').classList.remove('hidden');
 }
 
 /* ---------------- 入力・ボタン ---------------- */
@@ -2480,6 +2611,13 @@ $('printBtn').addEventListener('click', () => {
   sfx.playButton();
   printCards();
 });
+if (devCatalogCloseBtnEl) {
+  devCatalogCloseBtnEl.addEventListener('click', () => {
+    sfx.unlock();
+    sfx.playButton();
+    closeDevCatalog();
+  });
+}
 $('resultTitleBtn').addEventListener('click', () => {
   sfx.unlock();
   sfx.playButton();
@@ -2588,6 +2726,23 @@ document.addEventListener('click', () => {
 const keyState = {};
 addEventListener('keydown', e => {
   sfx.unlock();
+  if (!e.repeat && e.key === '9') {
+    if (mode === 'idle') {
+      e.preventDefault();
+      openDevCatalog();
+      return;
+    }
+    if (mode === 'devCatalog') {
+      e.preventDefault();
+      closeDevCatalog();
+      return;
+    }
+  }
+  if (mode === 'devCatalog' && !e.repeat && e.key === 'Escape') {
+    e.preventDefault();
+    closeDevCatalog();
+    return;
+  }
   if (mode === 'confirm' && !e.repeat && (e.key === 'Enter' || e.code === 'Space' || e.key === ' ')) {
     e.preventDefault();
     confirmCharacterStart();
@@ -2654,6 +2809,9 @@ function animate(now) {
   drawCameraOverlay();
 
   const t = now / 1000;
+  if (mode === 'devCatalog') {
+    renderDevCatalogPreviews(t);
+  }
   updateAndDrawConfetti(dt, t);
 
   let beatPhase = t * CONFIG.bpm / 60;

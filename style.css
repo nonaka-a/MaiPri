@@ -2262,3 +2262,240 @@ button.songBackBtn {
     font-size: 12px;
   }
 }
+
+/* ---------------- 開発者用 キャラ・カード一覧 ---------------- */
+body.mode-dev-catalog .hud,
+body.mode-dev-catalog #status {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.devCatalogOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px 28px;
+  overflow-y: auto;
+  background: rgba(34, 18, 52, 0.94);
+  color: #f7eefc;
+  backdrop-filter: blur(8px);
+}
+
+.devCatalogHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.18);
+}
+
+.devCatalogTag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ff4fa3;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.devCatalogTitle {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 28px);
+  font-weight: 900;
+  color: #fff;
+}
+
+.devCatalogActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.devCatalogCount {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+button.devCatalogCloseBtn {
+  padding: 8px 18px;
+  font-size: 14px;
+}
+
+.devCatalogGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  gap: 14px;
+}
+
+.devCardRow {
+  display: grid;
+  grid-template-columns: 146px 118px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.devModelBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.devModelCanvas {
+  width: 140px;
+  height: 140px;
+  display: block;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.devModelOutfit {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffd9ec;
+  word-break: break-all;
+  text-align: center;
+}
+
+.devCardPreviewWrap {
+  width: 114px;
+  height: 159px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.devCardScaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(0.478);
+  transform-origin: top left;
+}
+
+.devCardInfo {
+  min-width: 0;
+}
+
+.devInfoTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.devIdBadge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #ffd452;
+  color: #432450;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.devCharName {
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.devInfoList {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.devInfoList > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.devInfoList dt {
+  flex: 0 0 88px;
+  color: #cbb5e0;
+  font-weight: 800;
+}
+
+.devInfoList dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.devInfoList code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.devPowerRow strong {
+  font-size: 16px;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.devMultBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(92, 225, 255, 0.22);
+  border: 1px solid rgba(92, 225, 255, 0.55);
+  color: #a6f0ff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.devSwatches {
+  gap: 5px !important;
+}
+
+.devSwatches span {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+
+@media (max-width: 760px) {
+  .devCatalogOverlay {
+    padding: 14px;
+  }
+  .devCatalogGrid {
+    grid-template-columns: 1fr;
+  }
+  .devCardRow {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: left;
+  }
+  .devCardInfo {
+    width: 100%;
+  }
+}
