@@ -15,9 +15,55 @@ const CONFIG = {
   traceEnd: 55,
   interval2End: 60,
   instructionSeconds: 2.2,
+  commandsPerSection: 10,
   scanStableMs: 500,
   markerLostGraceMs: 650
 };
+
+const SONGS = [
+  {
+    id: 'you-cant-be-an-idol',
+    title: 'アイドルになれない',
+    src: 'sounds/bgm_you-canx27t-be-an-idol.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  },
+  {
+    id: 'you-and-the-future',
+    title: 'キミと未来へ',
+    src: 'sounds/bgm_you-and-the-future.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  },
+  {
+    id: 'give-you-my-heart',
+    title: '私の心をあげる',
+    src: 'sounds/bgm_give-you-my-heart.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  },
+  {
+    id: 'memories-of-that-summer-day',
+    title: 'あの夏の日の記憶',
+    src: 'sounds/bgm_memories-of-that-summer-day.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  },
+  {
+    id: 'i-want-to-tell-you',
+    title: '言いたいんだけど',
+    src: 'sounds/bgm_i-want-to-tell-you.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  },
+  {
+    id: 'i-wish-summer-would-come-soon',
+    title: '早く夏になればいいのに',
+    src: 'sounds/bgm_i-wish-summer-would-come-soon-.mp3',
+    previewStart: 35,
+    gameSeconds: null
+  }
+];
 
 const CHARACTERS = [
   {
@@ -126,10 +172,23 @@ const quitBtnEl = $('quitBtn');
 const bgm = $('bgm');
 const sfx = window.Sound;
 
-let mode = 'idle'; // idle | scanning | countdown | playing | result
+const songSelectOverlayEl = $('songSelectOverlay');
+const songListEl = $('songList');
+const songBackToCharBtnEl = $('songBackToCharBtn');
+const songConfirmModalEl = $('songConfirmModal');
+const songConfirmTitleEl = $('songConfirmTitle');
+const songPlayBtnEl = $('songPlayBtn');
+const songCancelBtnEl = $('songCancelBtn');
+
+let mode = 'idle'; // idle | scanning | confirm | songSelect | countdown | playing | result | setup
 let debugMode = false;
 let cameraStream = null;
 let selectedCharacter = CHARACTERS[0];
+let selectedSong = SONGS[0];
+let pendingSong = null;
+let focusedSongIndex = 0;
+let songSelectEnteredAt = 0;
+let songConfirmOpenedAt = 0;
 let characterVisible = false;
 let appearProgress = 0;
 let score = 0;
@@ -141,6 +200,7 @@ let currentCommand = null;
 let commandStartedAt = 0;
 let commandJudged = true;
 let lastCommandKey = '';
+let normalCommandsDone = 0;
 let feedbackTimer = 0;
 let jumpBoost = 0;
 let sparkleBurst = 0;
@@ -150,6 +210,17 @@ let resultRevealed = false;
 let resultStarsCount = 1;
 let confettiActive = false;
 let confettiParticles = [];
+
+const PREVIEW_TARGET_VOLUME = 0.78;
+const previewAudio = new Audio();
+previewAudio.preload = 'none';
+previewAudio.volume = 0;
+let previewSongId = null;
+let previewTargetVol = 0;
+let previewCurrentVol = 0;
+let previewPendingStart = 0;
+let previewNeedsSeek = false;
+let previewPlayToken = 0;
 
 const marker = {
   id: null,
@@ -719,6 +790,213 @@ function selectCharacter(id, withAppearSound = true) {
   }
 }
 
+/* ---------------- 曲選択 & 試聴フェード制御 ---------------- */
+function setPreviewingButton(songId) {
+  if (!songListEl) return;
+  const items = songListEl.querySelectorAll('.songItem');
+  items.forEach(btn => {
+    btn.classList.toggle('previewing', Boolean(songId) && btn.dataset.songId === songId);
+  });
+}
+
+previewAudio.addEventListener('loadedmetadata', () => {
+  if (!previewNeedsSeek) return;
+  previewNeedsSeek = false;
+  if (Number.isFinite(previewAudio.duration) && previewAudio.duration > 0) {
+    const safeStart = Math.min(previewPendingStart, Math.max(0, previewAudio.duration - 8));
+    try {
+      previewAudio.currentTime = Math.max(0, safeStart);
+    } catch (e) {}
+  }
+});
+
+function startPreviewFade(song) {
+  if (!song || mode !== 'songSelect') return;
+  if (songConfirmModalEl && !songConfirmModalEl.classList.contains('hidden')) return;
+
+  setPreviewingButton(song.id);
+  if (previewSongId === song.id) {
+    previewTargetVol = PREVIEW_TARGET_VOLUME;
+    if (previewAudio.paused) {
+      const token = ++previewPlayToken;
+      previewAudio.play().catch(err => {
+        if (token === previewPlayToken) console.warn('試聴再生に失敗', err);
+      });
+    }
+    return;
+  }
+
+  const token = ++previewPlayToken;
+  previewSongId = song.id;
+  previewPendingStart = Math.max(0, Number(song.previewStart) || 0);
+  previewNeedsSeek = true;
+  previewCurrentVol = 0;
+  previewTargetVol = PREVIEW_TARGET_VOLUME;
+  previewAudio.pause();
+  previewAudio.volume = 0;
+  previewAudio.src = song.src;
+  previewAudio.load();
+  previewAudio.play().catch(err => {
+    if (token === previewPlayToken && err && err.name !== 'AbortError') {
+      console.warn('試聴再生に失敗', err);
+    }
+  });
+}
+
+function stopPreviewFade(smooth = true) {
+  previewTargetVol = 0;
+  if (!smooth) {
+    previewPlayToken++;
+    previewCurrentVol = 0;
+    previewSongId = null;
+    previewNeedsSeek = false;
+    previewAudio.volume = 0;
+    previewAudio.pause();
+    setPreviewingButton(null);
+  }
+}
+
+function updatePreviewFade(dt) {
+  if (previewTargetVol === 0 && previewAudio.paused) {
+    if (previewCurrentVol !== 0) {
+      previewCurrentVol = 0;
+      previewAudio.volume = 0;
+    }
+    return;
+  }
+
+  const speed = previewTargetVol > previewCurrentVol ? 1.9 : 2.4;
+  if (previewCurrentVol < previewTargetVol) {
+    previewCurrentVol = Math.min(previewTargetVol, previewCurrentVol + dt * speed);
+  } else if (previewCurrentVol > previewTargetVol) {
+    previewCurrentVol = Math.max(previewTargetVol, previewCurrentVol - dt * speed);
+  }
+
+  previewAudio.volume = Math.max(0, Math.min(1, previewCurrentVol));
+
+  if (previewTargetVol === 0 && previewCurrentVol <= 0.001) {
+    previewCurrentVol = 0;
+    previewAudio.volume = 0;
+    previewAudio.pause();
+    previewSongId = null;
+    setPreviewingButton(null);
+  }
+}
+
+function buildSongList() {
+  if (!songListEl || songListEl.dataset.built) return;
+  songListEl.dataset.built = '1';
+  SONGS.forEach((song, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'songItem';
+    btn.dataset.songId = song.id;
+    btn.setAttribute('role', 'listitem');
+    btn.innerHTML =
+      '<span class="songItemIcon" aria-hidden="true">♪</span>' +
+      '<span class="songItemTitle">' + song.title + '</span>' +
+      '<span class="songItemArrow" aria-hidden="true">▶</span>';
+
+    btn.addEventListener('pointerenter', () => {
+      focusedSongIndex = idx;
+      sfx.unlock();
+      startPreviewFade(song);
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (previewSongId === song.id) {
+        stopPreviewFade(true);
+      }
+    });
+    btn.addEventListener('focus', () => {
+      focusedSongIndex = idx;
+      startPreviewFade(song);
+    });
+    btn.addEventListener('blur', () => {
+      if (previewSongId === song.id) {
+        stopPreviewFade(true);
+      }
+    });
+    btn.addEventListener('click', () => {
+      focusedSongIndex = idx;
+      sfx.unlock();
+      sfx.playButton();
+      openSongConfirmModal(song);
+    });
+    songListEl.appendChild(btn);
+  });
+}
+
+function openSongConfirmModal(song) {
+  pendingSong = song;
+  songConfirmOpenedAt = performance.now();
+  stopPreviewFade(true);
+  if (songConfirmTitleEl) {
+    songConfirmTitleEl.textContent = '「' + song.title + '」';
+  }
+  if (songConfirmModalEl) {
+    songConfirmModalEl.classList.remove('hidden');
+  }
+}
+
+function closeSongConfirmModal() {
+  pendingSong = null;
+  if (songConfirmModalEl) {
+    songConfirmModalEl.classList.add('hidden');
+  }
+}
+
+function hideSongSelectOverlay() {
+  closeSongConfirmModal();
+  document.body.classList.remove('mode-song-select');
+  if (songSelectOverlayEl) {
+    songSelectOverlayEl.classList.add('hidden');
+  }
+}
+
+function enterSongSelectMode() {
+  buildSongList();
+  hideConfirmOverlay();
+  closeSongConfirmModal();
+  stopPreviewFade(false);
+  mode = 'songSelect';
+  focusedSongIndex = 0;
+  songSelectEnteredAt = performance.now();
+  expression = 'happy';
+  drawFace();
+  jumpBoost = 0.55;
+  sparkleBurst = 0.65;
+  hideTargetGuide();
+  document.body.classList.remove('mode-result', 'mode-setup');
+  document.body.classList.add('mode-song-select');
+  if (songSelectOverlayEl) {
+    songSelectOverlayEl.classList.remove('hidden');
+  }
+}
+
+function prepareBgmForSong(song) {
+  if (!song) return;
+  bgm.pause();
+  bgm.loop = false;
+  bgm.volume = 1;
+  bgm.src = song.src;
+  bgm.load();
+  const initialSec = Number.isFinite(song.gameSeconds) && song.gameSeconds > 0
+    ? song.gameSeconds
+    : CONFIG.gameSeconds;
+  applyLiveTimeline(initialSec);
+}
+
+function startSelectedSong() {
+  if (mode !== 'songSelect' || !pendingSong) return;
+  sfx.unlock();
+  sfx.playButton();
+  selectedSong = pendingSong;
+  stopPreviewFade(false);
+  hideSongSelectOverlay();
+  prepareBgmForSong(selectedSong);
+  startCountdown(selectedCharacter.id);
+}
+
 /* ---------------- カメラとマーカー認識 ----------------
    ArUco系の四角マーカー（黒枠＋内側4×4コード）を自前で検出する。 */
 const MARKER_CODES = [
@@ -1166,7 +1444,7 @@ function hideConfirmOverlay() {
 }
 
 function enterConfirmMode(characterId) {
-  if (mode === 'confirm' || mode === 'countdown' || mode === 'playing') return;
+  if (mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing') return;
   const wasVisible = characterVisible;
   selectCharacter(characterId, !wasVisible);
   mode = 'confirm';
@@ -1176,6 +1454,7 @@ function enterConfirmMode(characterId) {
   jumpBoost = 0.85;
   sparkleBurst = 0.95;
   hideTargetGuide();
+  hideSongSelectOverlay();
   document.body.classList.remove('mode-result', 'mode-setup');
   document.body.classList.add('mode-confirm');
   if (charConfirmOverlayEl) {
@@ -1195,13 +1474,14 @@ function confirmCharacterStart() {
   if (performance.now() - confirmEnteredAt < 250) return;
   sfx.unlock();
   sfx.playButton();
-  hideConfirmOverlay();
-  startCountdown(selectedCharacter.id);
+  enterSongSelectMode();
 }
 
 function enterScanningMode() {
   debugMode = false;
+  stopPreviewFade(false);
   hideConfirmOverlay();
+  hideSongSelectOverlay();
   document.body.classList.remove('mode-result', 'mode-setup');
   $('startPanel').classList.add('hidden');
   resultPanelEl.classList.add('hidden');
@@ -1218,7 +1498,9 @@ function enterScanningMode() {
 
 async function openCameraSetup() {
   debugMode = false;
+  stopPreviewFade(false);
   hideConfirmOverlay();
+  hideSongSelectOverlay();
   document.body.classList.remove('mode-result');
   document.body.classList.add('mode-setup');
   $('startPanel').classList.add('hidden');
@@ -1381,6 +1663,9 @@ loadCameraDevices();
 
 async function startCamera() {
   debugMode = false;
+  stopPreviewFade(false);
+  hideConfirmOverlay();
+  hideSongSelectOverlay();
   document.body.classList.remove('mode-result', 'mode-setup');
   $('startPanel').classList.add('hidden');
   resultPanelEl.classList.add('hidden');
@@ -1476,7 +1761,7 @@ function drawCameraOverlay() {
   const h = overlayEl.height;
   overlayCtx.clearRect(0, 0, w, h);
 
-  if (mode === 'result' || mode === 'confirm') return;
+  if (mode === 'result' || mode === 'confirm' || mode === 'songSelect') return;
 
   const fresh = performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   marker.visible = debugMode || fresh;
@@ -1528,6 +1813,62 @@ let traceProgress = 0;
 let traceCompleting = false;
 let traceNextTimer = 0;
 let nextCommandTimer = 0;
+
+let liveTimeline = {
+  gameSeconds: CONFIG.gameSeconds,
+  normal1End: CONFIG.normal1End,
+  interval1End: CONFIG.interval1End,
+  traceEnd: CONFIG.traceEnd,
+  interval2End: CONFIG.interval2End,
+  normal2End: CONFIG.gameSeconds,
+  commandGapMs: 420
+};
+
+function applyLiveTimeline(totalSeconds) {
+  const total = Math.max(30, Number.isFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : CONFIG.gameSeconds);
+  const scale = total < CONFIG.gameSeconds ? total / CONFIG.gameSeconds : 1;
+  const extra = Math.max(0, total - CONFIG.gameSeconds);
+  const extraInterval = extra >= 20 ? 2 : 0;
+
+  const normal1Len = CONFIG.normal1End * scale;
+  const interval1Len = (CONFIG.interval1End - CONFIG.normal1End) * scale + extraInterval;
+  const traceLen = (CONFIG.traceEnd - CONFIG.interval1End) * scale;
+  const interval2Len = (CONFIG.interval2End - CONFIG.traceEnd) * scale + extraInterval;
+  const normal2Len = (CONFIG.gameSeconds - CONFIG.interval2End) * scale;
+
+  const normal1End = normal1Len;
+  const interval1End = normal1End + interval1Len;
+  const traceEnd = interval1End + traceLen;
+  const interval2End = traceEnd + interval2Len;
+  const normal2End = Math.min(total, interval2End + normal2Len);
+
+  liveTimeline = {
+    gameSeconds: total,
+    normal1End,
+    interval1End,
+    traceEnd,
+    interval2End,
+    normal2End,
+    commandGapMs: Math.round(420 + Math.min(780, extra * 10))
+  };
+}
+
+bgm.addEventListener('loadedmetadata', () => {
+  if ((mode === 'countdown' || mode === 'playing') && selectedSong && !selectedSong.gameSeconds) {
+    if (Number.isFinite(bgm.duration) && bgm.duration > 0) {
+      applyLiveTimeline(bgm.duration);
+      if (mode === 'countdown') {
+        updateHud(liveTimeline.gameSeconds);
+      }
+    }
+  }
+});
+
+bgm.addEventListener('ended', () => {
+  if (mode === 'playing') {
+    finishGame();
+  }
+});
 
 function buildHeartShape() {
   const cx = 80;
@@ -1744,11 +2085,12 @@ function updateTrace() {
 }
 
 function getLivePhase(elapsedSec) {
-  if (elapsedSec < CONFIG.normal1End) return 'normal1';
-  if (elapsedSec < CONFIG.interval1End) return 'interval1';
-  if (elapsedSec < CONFIG.traceEnd) return 'trace';
-  if (elapsedSec < CONFIG.interval2End) return 'interval2';
-  return 'normal2';
+  if (elapsedSec < liveTimeline.normal1End) return 'normal1';
+  if (elapsedSec < liveTimeline.interval1End) return 'interval1';
+  if (elapsedSec < liveTimeline.traceEnd) return 'trace';
+  if (elapsedSec < liveTimeline.interval2End) return 'interval2';
+  if (elapsedSec < liveTimeline.normal2End) return 'normal2';
+  return 'outro';
 }
 
 function setLivePhase(nextPhase) {
@@ -1758,6 +2100,7 @@ function setLivePhase(nextPhase) {
   clearTimeout(nextCommandTimer);
 
   if (nextPhase === 'normal1') {
+    normalCommandsDone = 0;
     hidePhaseBanner();
     hideTraceOverlay();
     nextCommand();
@@ -1784,10 +2127,21 @@ function setLivePhase(nextPhase) {
     showPhaseBanner('✦ LAST SPURT ✦', 'ラストスパート！', 'もうすぐ通常ライブにもどるよ！', true);
     sfx.playAppear();
   } else if (nextPhase === 'normal2') {
+    normalCommandsDone = 0;
     hidePhaseBanner();
     hideTraceOverlay();
     sfx.playStart();
     nextCommand();
+  } else if (nextPhase === 'outro') {
+    hidePhaseBanner();
+    hideTraceOverlay();
+    hideTargetGuide();
+    currentCommand = null;
+    commandJudged = true;
+    expression = 'happy';
+    drawFace();
+    sparkleBurst = 1.0;
+    if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.1);
   }
 }
 
@@ -1801,13 +2155,14 @@ function resetScore() {
   currentCommand = null;
   commandJudged = true;
   lastCommandKey = '';
+  normalCommandsDone = 0;
   livePhase = '';
   liveElapsedSec = 0;
   hideTraceOverlay();
   hidePhaseBanner();
   comboCardEl.classList.remove('hot');
   timeCardEl.classList.remove('urgent');
-  updateHud(CONFIG.gameSeconds);
+  updateHud(liveTimeline.gameSeconds);
 }
 
 function updateHud(secondsLeft) {
@@ -1820,7 +2175,9 @@ function updateHud(secondsLeft) {
 
 async function startCountdown(characterId) {
   if (mode === 'countdown' || mode === 'playing') return;
+  stopPreviewFade(false);
   hideConfirmOverlay();
+  hideSongSelectOverlay();
   document.body.classList.remove('mode-result');
   clearConfetti();
   selectCharacter(characterId, !characterVisible);
@@ -1846,8 +2203,15 @@ async function startPlaying() {
   mode = 'playing';
   quitBtnEl.classList.remove('hidden');
   sfx.playStart();
-  bgm.loop = true;
+  if (selectedSong && selectedSong.src && (!bgm.src || !bgm.src.includes(encodeURI(selectedSong.src).replace(/%20/g, ' ')) && !bgm.currentSrc.endsWith(selectedSong.src))) {
+    prepareBgmForSong(selectedSong);
+  }
+  bgm.loop = false;
+  bgm.volume = 1;
   bgm.currentTime = 0;
+  if (selectedSong && !selectedSong.gameSeconds && Number.isFinite(bgm.duration) && bgm.duration > 0) {
+    applyLiveTimeline(bgm.duration);
+  }
   try {
     await bgm.play();
   } catch (err) {
@@ -1862,6 +2226,13 @@ async function startPlaying() {
 
 function nextCommand() {
   if (mode !== 'playing' || (livePhase !== 'normal1' && livePhase !== 'normal2')) return;
+  if (normalCommandsDone >= CONFIG.commandsPerSection) {
+    currentCommand = null;
+    commandJudged = true;
+    hideTargetGuide();
+    return;
+  }
+  normalCommandsDone += 1;
   let cmd;
   do {
     cmd = COMMANDS[Math.floor(Math.random() * COMMANDS.length)];
@@ -1895,7 +2266,7 @@ function judgeCommand(nowSec) {
     clearTimeout(nextCommandTimer);
     nextCommandTimer = setTimeout(() => {
       if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
-    }, 420);
+    }, liveTimeline.commandGapMs);
     return;
   }
   if (nowSec - commandStartedAt >= CONFIG.instructionSeconds) {
@@ -1909,7 +2280,7 @@ function judgeCommand(nowSec) {
     clearTimeout(nextCommandTimer);
     nextCommandTimer = setTimeout(() => {
       if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
-    }, 420);
+    }, liveTimeline.commandGapMs);
   }
 }
 
@@ -2015,6 +2386,8 @@ function runResultPresentation(stars) {
 
 function finishGame() {
   clearTimeout(nextCommandTimer);
+  stopPreviewFade(false);
+  hideSongSelectOverlay();
   mode = 'result';
   quitBtnEl.classList.add('hidden');
   document.body.classList.add('mode-result');
@@ -2111,8 +2484,10 @@ $('resultTitleBtn').addEventListener('click', () => {
   sfx.playButton();
   clearResultTimers();
   clearConfetti();
+  stopPreviewFade(false);
   resultRevealed = false;
   hideConfirmOverlay();
+  hideSongSelectOverlay();
   hideTraceOverlay();
   hidePhaseBanner();
   bgm.loop = false;
@@ -2134,7 +2509,9 @@ $('againBtn').addEventListener('click', () => {
   sfx.playButton();
   clearResultTimers();
   clearConfetti();
+  stopPreviewFade(false);
   hideConfirmOverlay();
+  hideSongSelectOverlay();
   hideTraceOverlay();
   hidePhaseBanner();
   resultRevealed = false;
@@ -2157,6 +2534,44 @@ if (charConfirmOverlayEl) {
   });
 }
 
+if (songBackToCharBtnEl) {
+  songBackToCharBtnEl.addEventListener('click', () => {
+    sfx.unlock();
+    sfx.playButton();
+    stopPreviewFade(false);
+    hideSongSelectOverlay();
+    hideCharacter();
+    marker.candidateId = null;
+    mode = 'scanning';
+    showTargetGuide(0.5, 0.5, '◇');
+    setStatus('カードのマーカーを、中央の枠（' + getMarkerPositionGuideText() + 'の小さい四角）に合わせて見せてください。');
+  });
+}
+
+if (songPlayBtnEl) {
+  songPlayBtnEl.addEventListener('click', () => {
+    startSelectedSong();
+  });
+}
+
+if (songCancelBtnEl) {
+  songCancelBtnEl.addEventListener('click', () => {
+    sfx.unlock();
+    sfx.playButton();
+    closeSongConfirmModal();
+  });
+}
+
+if (songConfirmModalEl) {
+  songConfirmModalEl.addEventListener('click', e => {
+    if (e.target === songConfirmModalEl) {
+      sfx.unlock();
+      sfx.playButton();
+      closeSongConfirmModal();
+    }
+  });
+}
+
 quitBtnEl.addEventListener('click', () => {
   sfx.unlock();
   if (mode !== 'playing') return;
@@ -2175,6 +2590,22 @@ addEventListener('keydown', e => {
   if (mode === 'confirm' && !e.repeat && (e.key === 'Enter' || e.code === 'Space' || e.key === ' ')) {
     e.preventDefault();
     confirmCharacterStart();
+    return;
+  }
+  if (mode === 'songSelect' && !e.repeat && (e.key === 'Enter' || e.code === 'Space' || e.key === ' ')) {
+    e.preventDefault();
+    const modalOpen = songConfirmModalEl && !songConfirmModalEl.classList.contains('hidden');
+    if (modalOpen) {
+      if (performance.now() - songConfirmOpenedAt >= 200) {
+        startSelectedSong();
+      }
+    } else if (performance.now() - songSelectEnteredAt >= 250) {
+      const song = SONGS[focusedSongIndex] || SONGS[0];
+      if (song) {
+        sfx.playButton();
+        openSongConfirmModal(song);
+      }
+    }
     return;
   }
   if (!debugMode) return;
@@ -2204,6 +2635,7 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastFrameAt) / 1000);
   lastFrameAt = now;
 
+  updatePreviewFade(dt);
   detectMarker(now);
   if (mode === 'scanning' && marker.candidateId !== null &&
       performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
@@ -2227,7 +2659,7 @@ function animate(now) {
   if (mode === 'playing') {
     liveElapsedSec = (now - liveStartedAt) / 1000;
     beatPhase = Math.max(0, liveElapsedSec - CONFIG.firstBeatOffset) * CONFIG.bpm / 60;
-    const left = CONFIG.gameSeconds - liveElapsedSec;
+    const left = liveTimeline.gameSeconds - liveElapsedSec;
     updateHud(left);
 
     const nextPhase = getLivePhase(liveElapsedSec);
@@ -2243,7 +2675,7 @@ function animate(now) {
       }
       judgeCommand(liveElapsedSec);
     } else if (livePhase === 'interval1' || livePhase === 'interval2') {
-      const endSec = livePhase === 'interval1' ? CONFIG.interval1End : CONFIG.interval2End;
+      const endSec = livePhase === 'interval1' ? liveTimeline.interval1End : liveTimeline.interval2End;
       const remain = Math.max(1, Math.ceil(endSec - liveElapsedSec));
       if (remain !== lastBannerCount) {
         lastBannerCount = remain;
@@ -2255,14 +2687,16 @@ function animate(now) {
     }
 
     if (left <= 0) finishGame();
-    if (!debugMode && performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
+    if (livePhase === 'outro') {
+      statusEl.style.opacity = '0';
+    } else if (!debugMode && performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
       setStatus('カードが見えていません。マーカーをカメラに向けてね。');
     } else {
       statusEl.style.opacity = '0';
     }
   }
 
-  const stage3dActive = mode === 'confirm' || mode === 'countdown' || mode === 'playing';
+  const stage3dActive = mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing';
   document.body.classList.toggle('mode-stage3d', stage3dActive);
   if (window.LiveStage3D) {
     window.LiveStage3D.update({
@@ -2314,8 +2748,18 @@ function animate(now) {
         goalY = 0.12;
         goalScale = 1.42;
       }
+    } else if (mode === 'songSelect') {
+      const p = normalizedToWorld(0.75, 0.54);
+      goalX = p.x;
+      goalY = p.y;
+      goalScale = 1.32;
     } else if (mode === 'playing') {
-      if (livePhase === 'trace' || livePhase === 'interval1' || livePhase === 'interval2') {
+      if (livePhase === 'outro') {
+        const p = normalizedToWorld(0.5, 0.52);
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = 1.46;
+      } else if (livePhase === 'trace' || livePhase === 'interval1' || livePhase === 'interval2') {
         const p = normalizedToWorld(0.88, 0.68);
         goalX = p.x;
         goalY = p.y;
@@ -2356,7 +2800,8 @@ function animate(now) {
     sparkleBurst = Math.max(0, sparkleBurst - dt * (mode === 'result' ? 1.15 : 1.9));
 
     const isCelebrate = mode === 'result' && resultRevealed;
-    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? 1 : (mode === 'confirm' ? 0.72 : 0.45));
+    const isPreviewDancing = mode === 'songSelect' && previewTargetVol > 0;
+    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? (livePhase === 'outro' ? 1.2 : 1) : (mode === 'confirm' ? 0.72 : (isPreviewDancing ? 0.85 : 0.45)));
     const celebrateHop = isCelebrate ? Math.pow(Math.abs(Math.sin(t * 5.2)), 1.4) * 0.42 : 0;
 
     const danceOffsetX = Math.sin(beatPhase * Math.PI) * 0.12 * danceAmount;
@@ -2382,8 +2827,8 @@ function animate(now) {
     const squash = 1 - bounce * 0.07 * Math.min(1.1, danceAmount) + jumpBoost * 0.09;
     maimai.scale.set(activeScale / Math.sqrt(squash), activeScale * squash, activeScale / Math.sqrt(squash));
 
-    const wingSpeed = isCelebrate ? 18 : (mode === 'playing' ? 13 : 7);
-    const wingAmp = isCelebrate ? 0.68 : (mode === 'playing' ? 0.5 : 0.25);
+    const wingSpeed = isCelebrate ? 18 : (mode === 'playing' ? 13 : (isPreviewDancing ? 11 : 7));
+    const wingAmp = isCelebrate ? 0.68 : (mode === 'playing' ? 0.5 : (isPreviewDancing ? 0.4 : 0.25));
     const flap = Math.sin(t * wingSpeed) * wingAmp;
     if (leftWingPivot && rightWingPivot) {
       leftWingPivot.rotation.y = -0.58 + flap * 0.62;

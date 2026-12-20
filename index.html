@@ -208,8 +208,34 @@
   </div>
 </section>
 
+<section id="songSelectOverlay" class="songSelectOverlay hidden" aria-label="曲選択">
+  <div class="songListPanel">
+    <div class="songListHeader">
+      <span class="panelRibbon songRibbon">✦ SONG SELECT ✦</span>
+      <h2 class="songListTitle">どの曲でライブする？</h2>
+    </div>
+    <div id="songList" class="songList" role="list"></div>
+    <div class="songListFooter">
+      <button id="songBackToCharBtn" type="button" class="ghost songBackBtn">← キャラをえらびなおす</button>
+    </div>
+  </div>
+  <div class="songCharGap" aria-hidden="true"></div>
+
+  <div id="songConfirmModal" class="songConfirmModal hidden" role="dialog" aria-modal="true" aria-labelledby="songConfirmTitle">
+    <div class="songConfirmCard">
+      <span class="panelRibbon confirmRibbon">♪ LIVE SONG ♪</span>
+      <div id="songConfirmTitle" class="songConfirmTitle"></div>
+      <p class="songConfirmQuestion">この曲ではじめる？</p>
+      <div class="buttons songConfirmButtons">
+        <button id="songPlayBtn" type="button">✦ プレイ</button>
+        <button id="songCancelBtn" type="button" class="secondary">もどる</button>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div id="printSheet"></div>
-<audio id="bgm" src="bgm-poop.mp3" preload="auto"></audio>
+<audio id="bgm" preload="auto"></audio>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="sound.js?v=4"></script>
