@@ -61,11 +61,11 @@ window.CardData = (() => {
       kirakiraPower: 1000,
       outfitKey: 'default',
       markerCode: ['0001', '0010', '0110', '1110'],
-      cardAccent: '#ff4d6d',
-      cardAccent2: '#ffb703',
-      cardLight: '#fff0f3',
-      cardDark: '#8a1228',
-      ringColor: 0xff6b8b
+      cardAccent: '#e62e3d',
+      cardAccent2: '#ff7a85',
+      cardLight: '#fff0f2',
+      cardDark: '#8a101d',
+      ringColor: 0xff5a68
     },
     {
       id: 1,
@@ -75,10 +75,10 @@ window.CardData = (() => {
       kirakiraPower: 1000,
       outfitKey: 'default',
       markerCode: ['1010', '1011', '1001', '0010'],
-      cardAccent: '#f5a600',
-      cardAccent2: '#ff6ba3',
+      cardAccent: '#f2c200',
+      cardAccent2: '#ffe566',
       cardLight: '#fffbe6',
-      cardDark: '#7a4400',
+      cardDark: '#7a5200',
       ringColor: 0xffd452
     },
     {
@@ -89,9 +89,9 @@ window.CardData = (() => {
       kirakiraPower: 1000,
       outfitKey: 'default',
       markerCode: ['0101', '0100', '1100', '0111'],
-      cardAccent: '#8e5cff',
-      cardAccent2: '#48cae4',
-      cardLight: '#f5efff',
+      cardAccent: '#8b46e8',
+      cardAccent2: '#c299ff',
+      cardLight: '#f6f0ff',
       cardDark: '#3f1675',
       ringColor: 0xb185ff
     },
@@ -103,10 +103,10 @@ window.CardData = (() => {
       kirakiraPower: 1000,
       outfitKey: 'default',
       markerCode: ['1011', '0101', '1101', '1100'],
-      cardAccent: '#ff4fa3',
-      cardAccent2: '#c77dff',
-      cardLight: '#fff0f8',
-      cardDark: '#7f1249',
+      cardAccent: '#ff52a0',
+      cardAccent2: '#ffa3cc',
+      cardLight: '#fff0f7',
+      cardDark: '#8a1450',
       ringColor: 0xff80c2
     }
   ];

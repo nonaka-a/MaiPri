@@ -2410,26 +2410,44 @@ function createCardElement(c, markerCanvasId = '') {
   card.style.setProperty('--card-light', c.cardLight);
   card.style.setProperty('--card-dark', c.cardDark);
   const idAttr = markerCanvasId ? ' id="' + markerCanvasId + '"' : '';
+  const cardNo = 'MP-' + String(c.id + 1).padStart(3, '0');
+  const starsText = '★'.repeat(Math.max(1, Math.min(5, c.rarity || 1)));
   card.innerHTML =
     '<div class="printCardInner">' +
+      '<div class="cardTopMeta">' +
+        '<span class="cardNo">' + cardNo + '</span>' +
+        '<span class="cardRarity">' + starsText + '</span>' +
+      '</div>' +
       '<div class="cardHeader">' +
         '<span class="cardHeaderStar">✦</span>' +
-        '<span class="cardLogo">MaiPri</span>' +
+        '<span class="cardCostume">' + (c.costumeName || 'ノーマル') + '</span>' +
         '<span class="cardHeaderStar">✦</span>' +
       '</div>' +
       '<div class="drawArea">' +
         '<span class="areaDecor tl">✦</span>' +
-        '<span class="areaDecor tr">♥</span>' +
+        '<span class="areaDecor tr">◆</span>' +
         '<span class="areaDecor bl">✧</span>' +
-        '<span class="areaDecor br">✦</span>' +
+        '<span class="areaDecor br">♥</span>' +
       '</div>' +
       '<div class="cardBottom">' +
         '<div class="cardMeta">' +
-          '<div class="cardTag">IDOL CARD</div>' +
-          '<div class="cardName">' + c.name + '</div>' +
-          '<div class="cardStars">★ ★ ★</div>' +
+          '<div class="cardPill cardNamePill">' +
+            '<span class="pillTag">なまえ</span>' +
+            '<div class="cardName">' + c.name + '</div>' +
+          '</div>' +
+          '<div class="cardPill cardPowerPill">' +
+            '<span class="pillTag">キラキラパワー</span>' +
+            '<div class="cardPower">' +
+              '<span class="cardPowerNum">' + c.kirakiraPower + '</span>' +
+              '<span class="cardPowerUnit">KP</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cardLogoBadge">MaiPri</div>' +
         '</div>' +
-        '<div class="markerBox"><canvas' + idAttr + ' width="360" height="360"></canvas></div>' +
+        '<div class="markerCol">' +
+          '<span class="markerLabel">スキャン</span>' +
+          '<div class="markerBox"><canvas' + idAttr + ' width="360" height="360"></canvas></div>' +
+        '</div>' +
       '</div>' +
     '</div>';
   return card;

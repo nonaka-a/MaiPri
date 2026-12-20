@@ -1092,135 +1092,291 @@ button.ghost:active {
   position: relative;
   width: 63mm;
   height: 88mm;
-  padding: 2.6mm;
-  border-radius: 4.5mm;
+  padding: 1.8mm;
+  border-radius: 0;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 40%),
-    linear-gradient(155deg, var(--card-accent) 0%, var(--card-accent2) 50%, var(--card-accent) 100%);
-  box-shadow: inset 0 0 0 0.5mm rgba(255, 255, 255, 0.85);
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 26%),
+    radial-gradient(circle at 86% 84%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 28%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.58) 0.45mm, transparent 0.55mm) 0 0 / 3.4mm 3.4mm,
+    linear-gradient(155deg, var(--card-accent) 0%, var(--card-accent2) 52%, var(--card-accent) 100%);
+  box-shadow: inset 0 0 0 0.55mm rgba(255, 255, 255, 0.92);
   color: var(--card-dark);
   page-break-inside: avoid;
   break-inside: avoid;
 }
 
 .printCardInner {
+  position: relative;
   width: 100%;
   height: 100%;
-  padding: 2.2mm 2.6mm 2.4mm;
-  border-radius: 3.3mm;
-  border: 0.45mm solid #fff;
+  padding: 1.4mm 1.6mm 1.6mm;
+  border-radius: 0;
+  border: 0.45mm solid rgba(255, 255, 255, 0.95);
   background:
-    radial-gradient(circle at 8px 8px, rgba(255, 255, 255, 0.72) 1.2px, transparent 1.3px) 0 0 / 5mm 5mm,
-    linear-gradient(180deg, var(--card-light) 0%, #ffffff 55%, var(--card-light) 100%);
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.18) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.18) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    radial-gradient(circle at 50% 34%, var(--card-accent2) 0%, var(--card-accent) 58%, var(--card-dark) 132%);
   display: flex;
   flex-direction: column;
+  gap: 1.2mm;
+  overflow: hidden;
+}
+
+.cardTopMeta {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 1.5mm;
+  padding: 0 0.4mm;
+  line-height: 1;
+}
+
+.cardNo {
+  padding: 0.5mm 2mm;
+  border-radius: 999px;
+  border: 0.3mm solid rgba(255, 255, 255, 0.92);
+  background: var(--card-dark);
+  color: #fff;
+  font-size: 5pt;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.cardRarity {
+  padding: 0.4mm 1.6mm;
+  border-radius: 999px;
+  border: 0.3mm solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.28);
+  color: #fff6a8;
+  font-size: 6pt;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0.25mm 0 var(--card-dark);
 }
 
 .cardHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9mm 2.4mm;
-  border-radius: 999px;
-  border: 0.35mm solid #fff;
-  background: linear-gradient(90deg, var(--card-accent) 0%, var(--card-accent2) 100%);
+  gap: 1.2mm;
+  padding: 1mm 2.2mm;
+  border-radius: 1.9mm;
+  border: 0.45mm solid #fff;
+  background: linear-gradient(90deg, var(--card-accent) 0%, var(--card-accent2) 50%, var(--card-accent) 100%);
+  box-shadow:
+    inset 0 0.5mm 0 rgba(255, 255, 255, 0.65),
+    0 0.55mm 0 var(--card-dark);
   color: #fff;
-  margin-bottom: 1.8mm;
 }
 
-.cardLogo {
-  font-size: 7.5pt;
+.cardCostume {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 8.6pt;
   font-weight: 900;
-  letter-spacing: 0.12em;
-  text-shadow: 0 0.25mm 0 rgba(0, 0, 0, 0.22);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  text-shadow:
+    -0.35mm -0.35mm 0 var(--card-dark),
+    0.35mm -0.35mm 0 var(--card-dark),
+    -0.35mm 0.35mm 0 var(--card-dark),
+    0.35mm 0.35mm 0 var(--card-dark),
+    0 0.65mm 0 rgba(0, 0, 0, 0.25);
 }
 
 .cardHeaderStar {
-  font-size: 7.5pt;
-  color: #fff9cc;
+  flex: 0 0 auto;
+  font-size: 7pt;
+  color: #fff9c4;
+  text-shadow: 0 0.25mm 0 var(--card-dark);
 }
 
 .drawArea {
   position: relative;
   flex: 1 1 auto;
-  min-height: 49mm;
-  border-radius: 3mm;
-  border: 0.5mm solid var(--card-accent);
+  min-height: 0;
+  border-radius: 2.6mm;
+  border: 0.55mm solid #fff;
+  overflow: hidden;
   background: #ffffff;
-  box-shadow: inset 0 0 0 0.9mm var(--card-light), inset 0 0 0 1.25mm var(--card-accent2);
+  box-shadow:
+    inset 0 0 0 0.55mm var(--card-accent2),
+    0 0.6mm 0 rgba(0, 0, 0, 0.18);
 }
 
 .areaDecor {
   position: absolute;
-  font-size: 7pt;
   line-height: 1;
+  font-size: 6pt;
+  opacity: 0.72;
   color: var(--card-accent);
-  opacity: 0.85;
+  pointer-events: none;
 }
-.areaDecor.tl { top: 1.9mm; left: 2.1mm; }
-.areaDecor.tr { top: 1.9mm; right: 2.1mm; color: var(--card-accent2); }
-.areaDecor.bl { bottom: 1.9mm; left: 2.1mm; color: var(--card-accent2); }
-.areaDecor.br { bottom: 1.9mm; right: 2.1mm; }
+.areaDecor.tl { top: 1.6mm; left: 1.8mm; }
+.areaDecor.tr { top: 1.6mm; right: 1.8mm; color: var(--card-accent2); }
+.areaDecor.bl { bottom: 1.6mm; left: 1.8mm; color: var(--card-accent2); }
+.areaDecor.br { bottom: 1.6mm; right: 1.8mm; }
 
 .cardBottom {
-  margin-top: 2mm;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 2.2mm;
+  gap: 1.6mm;
+  padding-top: 0.6mm;
 }
 
 .cardMeta {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 2mm 2.2mm;
-  border-radius: 2.6mm;
-  border: 0.35mm solid var(--card-accent);
-  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5mm;
 }
 
-.cardTag {
-  display: inline-block;
-  margin-bottom: 0.8mm;
-  padding: 0.4mm 1.8mm;
+.cardPill {
+  position: relative;
+  padding: 1.7mm 2mm 1.1mm;
+  border-radius: 2.6mm;
+  border: 0.45mm solid #fff;
+  background: linear-gradient(180deg, var(--card-accent2) 0%, var(--card-accent) 100%);
+  box-shadow:
+    inset 0 0.45mm 0 rgba(255, 255, 255, 0.72),
+    0 0.55mm 0 var(--card-dark);
+}
+
+.pillTag {
+  position: absolute;
+  top: -1.35mm;
+  left: 1.6mm;
+  padding: 0.25mm 1.4mm;
   border-radius: 999px;
-  background: var(--card-light);
-  color: var(--card-accent);
-  font-size: 5.8pt;
+  border: 0.28mm solid #fff;
+  background: var(--card-dark);
+  color: #fff8c8;
+  font-size: 4.3pt;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .cardName {
-  font-size: 9.8pt;
+  font-size: 8.6pt;
   font-weight: 900;
-  line-height: 1.22;
-  color: var(--card-dark);
-  word-break: keep-all;
+  line-height: 1.15;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow:
+    -0.3mm -0.3mm 0 var(--card-dark),
+    0.3mm -0.3mm 0 var(--card-dark),
+    -0.3mm 0.3mm 0 var(--card-dark),
+    0.3mm 0.3mm 0 var(--card-dark);
 }
 
-.cardStars {
-  margin-top: 0.8mm;
-  font-size: 6.8pt;
-  letter-spacing: 0.08em;
-  color: var(--card-accent2);
+.cardPowerPill {
+  background: linear-gradient(180deg, #ffe97a 0%, #ff9f1c 100%);
+}
+
+.cardPower {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.8mm;
+  line-height: 1;
+}
+
+.cardPowerNum {
+  font-size: 12.2pt;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    -0.38mm -0.38mm 0 #7a3b00,
+    0.38mm -0.38mm 0 #7a3b00,
+    -0.38mm 0.38mm 0 #7a3b00,
+    0.38mm 0.38mm 0 #7a3b00,
+    0 0.5mm 0 rgba(0, 0, 0, 0.22);
+}
+
+.cardPowerUnit {
+  font-size: 5.8pt;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.04em;
+  text-shadow:
+    -0.28mm -0.28mm 0 #7a3b00,
+    0.28mm -0.28mm 0 #7a3b00,
+    -0.28mm 0.28mm 0 #7a3b00,
+    0.28mm 0.28mm 0 #7a3b00;
+}
+
+.cardLogoBadge {
+  align-self: flex-start;
+  padding: 0.55mm 2.4mm;
+  border-radius: 999px;
+  border: 0.35mm solid #fff;
+  background: linear-gradient(90deg, var(--card-dark) 0%, var(--card-accent) 100%);
+  color: #fff;
+  font-size: 6.2pt;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  box-shadow: 0 0.4mm 0 rgba(0, 0, 0, 0.24);
+}
+
+.markerCol {
+  flex: 0 0 21mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5mm;
+}
+
+.markerLabel {
+  padding: 0.28mm 1.8mm;
+  border-radius: 999px;
+  border: 0.28mm solid #fff;
+  background: var(--card-dark);
+  color: #fff8c8;
+  font-size: 4.5pt;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
 }
 
 .markerBox {
-  width: 22mm;
-  height: 22mm;
-  flex: 0 0 22mm;
+  width: 21mm;
+  height: 21mm;
+  padding: 1.8mm;
   display: grid;
   place-items: center;
-  border-radius: 2mm;
-  border: 0.35mm solid #d8cadf;
+  border-radius: 2.2mm;
+  border: 0.55mm solid #fff;
   background: #ffffff;
+  box-shadow:
+    0 0 0 0.45mm var(--card-accent2),
+    0 0.6mm 0 var(--card-dark);
 }
 
 .markerBox canvas {
-  width: 17.5mm;
-  height: 17.5mm;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
@@ -2378,7 +2534,7 @@ button.devCatalogCloseBtn {
   height: 159px;
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 0;
   background: #fff;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
