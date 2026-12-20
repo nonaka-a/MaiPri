@@ -1766,6 +1766,10 @@ body.mode-confirm .stageVignette {
 }
 
 .confirmTop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
   animation: confirmDropIn 0.42s cubic-bezier(0.22, 1.5, 0.36, 1);
 }
@@ -1776,6 +1780,54 @@ body.mode-confirm .stageVignette {
   font-size: 13px;
   letter-spacing: 0.2em;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6), 0 8px 20px rgba(96, 36, 128, 0.32);
+}
+
+.confirmMetaBadges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.confirmCostumeBadge,
+.confirmPowerBadge {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #fff;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 6px 14px rgba(64, 24, 92, 0.28);
+}
+
+.confirmCostumeBadge {
+  background: linear-gradient(90deg, var(--char-accent) 0%, var(--char-accent2) 100%);
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.confirmPowerBadge {
+  background: linear-gradient(180deg, #ffe97a 0%, #ff9f1c 100%);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(122, 59, 0, 0.72);
+}
+
+.confirmCostumeHint {
+  margin: -4px 0 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #6b437d;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(64, 24, 92, 0.16);
+}
+
+button.confirmBackBtn {
+  pointer-events: auto;
+  margin-top: 2px;
+  padding: 8px 18px;
+  font-size: 13px;
 }
 
 .confirmCharGap {
@@ -2559,6 +2611,30 @@ button.devCatalogCloseBtn {
   margin-bottom: 10px;
 }
 
+.devSectionHeading {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-left: 4px solid #ff5ca8;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffe8f6;
+}
+
+.devEmptyNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d6c3e8;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .devIdBadge {
   padding: 2px 8px;
   border-radius: 6px;
@@ -2566,6 +2642,21 @@ button.devCatalogCloseBtn {
   color: #432450;
   font-size: 11px;
   font-weight: 900;
+}
+
+.devTypeBadge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.devTypeBadge.isCostume {
+  background: rgba(255, 92, 168, 0.35);
+  border: 1px solid rgba(255, 130, 196, 0.7);
+  color: #ffe1f0;
 }
 
 .devCharName {

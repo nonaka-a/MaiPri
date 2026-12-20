@@ -66,7 +66,7 @@ const SONGS = [
 ];
 
 const CARD_DATA = window.CardData;
-const CHARACTERS = CARD_DATA.CATALOG;
+const CHARACTERS = CARD_DATA.getCharacterCards();
 
 const COMMANDS = [
   { key: 'left',   x: 0.18, y: 0.5,  arrow: '←', test: p => p.x < 0.38 },
@@ -132,7 +132,9 @@ const devCatalogCloseBtnEl = $('devCatalogCloseBtn');
 let mode = 'idle'; // idle | scanning | confirm | songSelect | countdown | playing | result | setup | devCatalog
 let debugMode = false;
 let cameraStream = null;
-let selectedCharacter = CHARACTERS[0];
+let selectedCharacterCard = CARD_DATA.getDefaultCharacterCard();
+let selectedCostumeCard = null;
+let selectedCharacter = CARD_DATA.buildEquipped(selectedCharacterCard, null);
 let selectedSong = SONGS[0];
 let pendingSong = null;
 let focusedSongIndex = 0;
@@ -175,6 +177,8 @@ const marker = {
   id: null,
   candidateId: null,
   candidateSince: 0,
+  costumeCandidateId: null,
+  costumeCandidateSince: 0,
   x: 0.5,
   y: 0.5,
   rawX: 0.5,
@@ -551,176 +555,13 @@ function chooseCharacterSpot(allowHopSe = false) {
   return STAGE_SPOTS[bestIdx];
 }
 
-function drawFaceOnCanvas(ctx, texture, character, expr = 'normal', blinking = false) {
-  if (!ctx || !texture || !character) return;
-  const w = 1024;
-  const h = 512;
-  const c = character;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = c.body;
-  ctx.fillRect(0, 0, w, h);
-
-  const cx = w * 0.5;
-  const cy = h * 0.49;
-  ctx.fillStyle = c.cheek;
-  ctx.beginPath();
-  ctx.ellipse(cx - 82, cy + 20, 20, 11, 0, 0, Math.PI * 2);
-  ctx.ellipse(cx + 82, cy + 20, 20, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const eyeY = cy - 24;
-  const eyeOffsetX = 48;
-  if (blinking) {
-    ctx.strokeStyle = '#330808';
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    [-1, 1].forEach(side => {
-      ctx.beginPath();
-      ctx.arc(cx + side * eyeOffsetX, eyeY + 6, 17, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.stroke();
-    });
-  } else {
-    [-1, 1].forEach(side => {
-      const ex = cx + side * eyeOffsetX;
-      const eyeRadius = 22;
-      const grad = ctx.createLinearGradient(ex, eyeY - eyeRadius, ex, eyeY + eyeRadius);
-      grad.addColorStop(0, '#1e0404');
-      grad.addColorStop(0.7, '#330808');
-      grad.addColorStop(1, '#6b1919');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(ex, eyeY, eyeRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(ex - 7, eyeY - 8, expr === 'happy' ? 8.5 : 7, 0, Math.PI * 2);
-      ctx.fill();
-      if (expr === 'happy') {
-        ctx.beginPath();
-        ctx.arc(ex + 7, eyeY + 8, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
-  }
-
-  const mouthY = cy + 20;
-  const mouthW = expr === 'happy' ? 66 : 58;
-  const mouthH = expr === 'happy' ? 38 : 32;
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#330808';
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.fillStyle = c.mouth;
-  ctx.beginPath();
-  ctx.moveTo(cx - mouthW, mouthY);
-  ctx.quadraticCurveTo(cx, mouthY + 10, cx + mouthW, mouthY);
-  ctx.quadraticCurveTo(cx + mouthW * 0.75, mouthY + mouthH * 1.4, cx, mouthY + mouthH * 1.4);
-  ctx.quadraticCurveTo(cx - mouthW * 0.75, mouthY + mouthH * 1.4, cx - mouthW, mouthY);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = c.tongue;
-  ctx.beginPath();
-  ctx.ellipse(cx, mouthY + mouthH * 1.25, mouthW * 0.7, mouthH * 0.75, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  texture.needsUpdate = true;
-}
-
 function drawFace() {
-  drawFaceOnCanvas(faceCtx, faceTexture, selectedCharacter, expression, isBlinking);
-}
-
-function createWingGeometry() {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.bezierCurveTo(-0.16, 0.16, -0.44, 0.34, -0.68, 0.25);
-  shape.bezierCurveTo(-0.80, 0.17, -0.72, -0.02, -0.50, -0.08);
-  shape.bezierCurveTo(-0.57, -0.18, -0.45, -0.30, -0.23, -0.20);
-  shape.bezierCurveTo(-0.12, -0.14, -0.05, -0.07, 0, -0.07);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.045,
-    bevelEnabled: true,
-    bevelThickness: 0.022,
-    bevelSize: 0.018,
-    bevelSegments: 2,
-    curveSegments: 10
-  });
-  geo.translate(0, 0, -0.0225);
-  return geo;
-}
-
-// 衣装・アクセサリ差し替え用フック（outfitKey ごとに3Dパーツを追加する）
-function attachOutfitParts(group, card) {
-  const outfitKey = card && card.outfitKey ? card.outfitKey : 'default';
-  if (outfitKey === 'default') return;
-  // 今後、衣装キーに応じたリボン・ティアラ・ドレスパーツ等をここに追加する
-}
-
-function buildMaimaiModel(card, expr = 'normal', blinking = false) {
-  const group = new THREE.Group();
-
-  const fCanvas = document.createElement('canvas');
-  fCanvas.width = 1024;
-  fCanvas.height = 512;
-  const fCtx = fCanvas.getContext('2d');
-  const fTexture = new THREE.CanvasTexture(fCanvas);
-  fTexture.encoding = THREE.sRGBEncoding;
-  drawFaceOnCanvas(fCtx, fTexture, card, expr, blinking);
-
-  const body = new THREE.Mesh(
-    new THREE.SphereGeometry(0.6, 36, 36),
-    new THREE.MeshBasicMaterial({ map: fTexture })
-  );
-  body.rotation.y = -Math.PI / 2;
-  group.add(body);
-
-  const outline = new THREE.Mesh(
-    new THREE.SphereGeometry(0.6 * 1.075, 32, 32),
-    new THREE.MeshBasicMaterial({ color: card.outline, side: THREE.BackSide })
-  );
-  group.add(outline);
-
-  const wingGeo = createWingGeometry();
-  const wingMat = new THREE.MeshToonMaterial({ color: 0xf4f9ff });
-  const wingOutlineMat = new THREE.MeshBasicMaterial({ color: 0x465275, side: THREE.BackSide });
-
-  const lWing = new THREE.Group();
-  lWing.position.set(-0.14, 0.12, -0.52);
-  lWing.add(new THREE.Mesh(wingGeo, wingMat));
-  const leftOut = new THREE.Mesh(wingGeo, wingOutlineMat);
-  leftOut.scale.set(1.08, 1.08, 1.28);
-  lWing.add(leftOut);
-  group.add(lWing);
-
-  const rWing = new THREE.Group();
-  rWing.position.set(0.14, 0.12, -0.52);
-  rWing.scale.x = -1;
-  rWing.add(new THREE.Mesh(wingGeo, wingMat));
-  const rightOut = new THREE.Mesh(wingGeo, wingOutlineMat);
-  rightOut.scale.set(1.08, 1.08, 1.28);
-  rWing.add(rightOut);
-  group.add(rWing);
-
-  attachOutfitParts(group, card);
-
-  return {
-    group,
-    faceCanvas: fCanvas,
-    faceCtx: fCtx,
-    faceTexture: fTexture,
-    leftWingPivot: lWing,
-    rightWingPivot: rWing
-  };
+  window.MaimaiModel.drawFaceOnCanvas(faceCtx, faceTexture, selectedCharacter, expression, isBlinking);
 }
 
 function createMaimai() {
   if (maimai) scene.remove(maimai);
-  const built = buildMaimaiModel(selectedCharacter, expression, isBlinking);
+  const built = window.MaimaiModel.build(selectedCharacter, expression, isBlinking);
   maimai = built.group;
   faceCanvas = built.faceCanvas;
   faceCtx = built.faceCtx;
@@ -744,10 +585,19 @@ function hideCharacter() {
   sparkleGroup.visible = false;
 }
 
-function selectCharacter(id, withAppearSound = true) {
+function selectCharacter(id, withAppearSound = true, costumeCard = null) {
   const wasHidden = !characterVisible;
-  const changedChar = selectedCharacter.id !== id;
-  selectedCharacter = CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+  const candidate = CARD_DATA.getCardById(id);
+  const nextCharCard = candidate && candidate.type === 'character'
+    ? candidate
+    : CARD_DATA.getDefaultCharacterCard();
+  const nextCostumeCard = costumeCard && costumeCard.type === 'costume' ? costumeCard : null;
+  const changedChar = selectedCharacterCard.id !== nextCharCard.id;
+  const changedCostume = (selectedCostumeCard ? selectedCostumeCard.id : null) !== (nextCostumeCard ? nextCostumeCard.id : null);
+
+  selectedCharacterCard = nextCharCard;
+  selectedCostumeCard = nextCostumeCard;
+  selectedCharacter = CARD_DATA.buildEquipped(selectedCharacterCard, selectedCostumeCard);
 
   if (wasHidden && (mode === 'scanning' || mode === 'countdown')) {
     const p = normalizedToWorld(0.80, 0.54);
@@ -763,13 +613,24 @@ function selectCharacter(id, withAppearSound = true) {
   stageRing.visible = true;
   sparkleGroup.visible = true;
 
-  if (wasHidden || changedChar) {
+  if (wasHidden || changedChar || changedCostume) {
     appearProgress = 0;
     sparkleBurst = 1;
     if (withAppearSound) {
       sfx.playAppear();
     }
   }
+}
+
+function applyCostume(costumeCard) {
+  if (!costumeCard || costumeCard.type !== 'costume') return;
+  selectCharacter(selectedCharacterCard.id, true, costumeCard);
+  expression = 'happy';
+  drawFace();
+  jumpBoost = 0.95;
+  sparkleBurst = 1.1;
+  if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.0);
+  updateConfirmOverlayUI();
 }
 
 /* ---------------- 曲選択 & 試聴フェード制御 ---------------- */
@@ -980,192 +841,7 @@ function startSelectedSong() {
 }
 
 /* ---------------- カメラとマーカー認識 ----------------
-   ArUco系の四角マーカー（黒枠＋内側4×4コード）を自前で検出する。 */
-const MARKER_CODES = CARD_DATA.MARKER_CODES;
-
-function rotateCode(bits) {
-  const out = new Array(16);
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[r * 4 + c] = bits[(3 - c) * 4 + r];
-  return out;
-}
-
-function solveHomography(src, dst) {
-  const A = [];
-  for (let i = 0; i < 4; i++) {
-    const { x, y } = src[i];
-    const { x: u, y: v } = dst[i];
-    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
-    A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
-  }
-  for (let col = 0; col < 8; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[pivot][col])) pivot = r;
-    if (Math.abs(A[pivot][col]) < 1e-9) return null;
-    [A[col], A[pivot]] = [A[pivot], A[col]];
-    const d = A[col][col];
-    for (let c = col; c < 9; c++) A[col][c] /= d;
-    for (let r = 0; r < 8; r++) {
-      if (r === col) continue;
-      const f = A[r][col];
-      for (let c = col; c < 9; c++) A[r][c] -= f * A[col][c];
-    }
-  }
-  const h = A.map(row => row[8]);
-  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
-}
-
-function applyHomography(H, x, y) {
-  const w = H[6] * x + H[7] * y + H[8];
-  return { x: (H[0] * x + H[1] * y + H[2]) / w, y: (H[3] * x + H[4] * y + H[5]) / w };
-}
-
-function detectMarkers(gray, width, height) {
-  const integral = new Int32Array((width + 1) * (height + 1));
-  for (let y = 0; y < height; y++) {
-    let rowSum = 0;
-    for (let x = 0; x < width; x++) {
-      rowSum += gray[y * width + x];
-      integral[(y + 1) * (width + 1) + x + 1] = integral[y * (width + 1) + x + 1] + rowSum;
-    }
-  }
-  const black = new Uint8Array(width * height);
-  const R = Math.max(14, Math.round(width / 32));
-  for (let y = 0; y < height; y++) {
-    const y0 = Math.max(0, y - R), y1 = Math.min(height, y + R + 1);
-    for (let x = 0; x < width; x++) {
-      const x0 = Math.max(0, x - R), x1 = Math.min(width, x + R + 1);
-      const sum = integral[y1 * (width + 1) + x1] - integral[y0 * (width + 1) + x1]
-                - integral[y1 * (width + 1) + x0] + integral[y0 * (width + 1) + x0];
-      const mean = sum / ((x1 - x0) * (y1 - y0));
-      black[y * width + x] = gray[y * width + x] < mean - 11 ? 1 : 0;
-    }
-  }
-
-  const labels = new Int32Array(width * height);
-  const parent = [0];
-  function find(a) {
-    while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; }
-    return a;
-  }
-  function union(a, b) {
-    a = find(a); b = find(b);
-    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
-  }
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      if (!black[i]) continue;
-      const left = x > 0 ? labels[i - 1] : 0;
-      const top = y > 0 ? labels[i - width] : 0;
-      if (!left && !top) {
-        parent.push(parent.length);
-        labels[i] = parent.length - 1;
-      } else if (left && top) {
-        labels[i] = Math.min(left, top);
-        union(left, top);
-      } else {
-        labels[i] = left || top;
-      }
-    }
-  }
-
-  const comps = new Map();
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      if (!labels[i]) continue;
-      const root = find(labels[i]);
-      let c = comps.get(root);
-      if (!c) {
-        c = { area: 0, minX: x, maxX: x, minY: y, maxY: y,
-              tl: null, tr: null, br: null, bl: null,
-              tlV: 1e9, trV: -1e9, brV: -1e9, blV: 1e9 };
-        comps.set(root, c);
-      }
-      c.area++;
-      if (x < c.minX) c.minX = x;
-      if (x > c.maxX) c.maxX = x;
-      if (y < c.minY) c.minY = y;
-      if (y > c.maxY) c.maxY = y;
-      const s = x + y, d = x - y;
-      if (s < c.tlV) { c.tlV = s; c.tl = { x, y }; }
-      if (d > c.trV) { c.trV = d; c.tr = { x, y }; }
-      if (s > c.brV) { c.brV = s; c.br = { x, y }; }
-      if (d < c.blV) { c.blV = d; c.bl = { x, y }; }
-    }
-  }
-
-  const results = [];
-  const minArea = width * height * 0.00035;
-  const maxArea = width * height * 0.22;
-  for (const c of comps.values()) {
-    const bw = c.maxX - c.minX + 1;
-    const bh = c.maxY - c.minY + 1;
-    if (c.area < minArea || c.area > maxArea) continue;
-    if (bw < 24 || bh < 24) continue;
-    const ratio = bw / bh;
-    if (ratio < 0.5 || ratio > 2.0) continue;
-    const fill = c.area / (bw * bh);
-    if (fill < 0.16 || fill > 0.9) continue;
-
-    const corners = [c.tl, c.tr, c.br, c.bl];
-    const H = solveHomography(
-      [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], corners);
-    if (!H) continue;
-
-    const samples = [];
-    let lo = 255, hi = 0;
-    for (let r = 0; r < 6; r++) {
-      for (let col = 0; col < 6; col++) {
-        const p = applyHomography(H, (col + 0.5) / 6, (r + 0.5) / 6);
-        let sum = 0, n = 0;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const px = Math.round(p.x) + dx, py = Math.round(p.y) + dy;
-          if (px >= 0 && px < width && py >= 0 && py < height) { sum += gray[py * width + px]; n++; }
-        }
-        const v = n ? sum / n : 255;
-        samples.push(v);
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
-    }
-    if (hi - lo < 45) continue;
-    const threshold = (lo + hi) / 2;
-    const cells = samples.map(v => v > threshold ? 1 : 0);
-
-    let borderErrors = 0;
-    for (let i = 0; i < 6; i++) {
-      borderErrors += cells[i] + cells[30 + i] + cells[i * 6] + cells[i * 6 + 5];
-    }
-    if (borderErrors > 3) continue;
-
-    const inner = [];
-    for (let r = 1; r < 5; r++) for (let col = 1; col < 5; col++) inner.push(cells[r * 6 + col]);
-
-    let best = null;
-    for (let id = 0; id < MARKER_CODES.length; id++) {
-      let code = MARKER_CODES[id];
-      for (let rot = 0; rot < 4; rot++) {
-        let dist = 0;
-        for (let i = 0; i < 16; i++) if (inner[i] !== code[i]) dist++;
-        if (!best || dist < best.dist) best = { id, rot, dist };
-        code = rotateCode(code);
-      }
-    }
-    if (!best || best.dist > 2) continue;
-
-    results.push({
-      id: best.id,
-      rotation: best.rot,
-      distance: best.dist,
-      corners: corners.map(p => ({ x: p.x / width, y: p.y / height }))
-    });
-  }
-
-  results.sort((a, b) => a.distance - b.distance);
-  const seen = new Set();
-  return results.filter(r => !seen.has(r.id) && seen.add(r.id));
-}
+   検出本体は marker.js（window.MarkerDetector）へ分離。 */
 
 const detectCanvas = document.createElement('canvas');
 const detectCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
@@ -1413,7 +1089,28 @@ async function ensureCameraStream(preferredDeviceId = cameraSettings.deviceId) {
 const charConfirmOverlayEl = $('charConfirmOverlay');
 const confirmCharGapEl = $('confirmCharGap');
 const confirmCharNameEl = $('confirmCharName');
+const confirmCostumeBadgeEl = $('confirmCostumeBadge');
+const confirmPowerBadgeEl = $('confirmPowerBadge');
+const confirmBackBtnEl = $('confirmBackBtn');
 let confirmEnteredAt = 0;
+
+function updateConfirmOverlayUI() {
+  if (charConfirmOverlayEl) {
+    charConfirmOverlayEl.style.setProperty('--char-accent', selectedCharacter.cardAccent);
+    charConfirmOverlayEl.style.setProperty('--char-accent2', selectedCharacter.cardAccent2);
+    charConfirmOverlayEl.style.setProperty('--char-light', selectedCharacter.cardLight);
+    charConfirmOverlayEl.style.setProperty('--char-dark', selectedCharacter.cardDark);
+  }
+  if (confirmCharNameEl) {
+    confirmCharNameEl.textContent = selectedCharacter.name;
+  }
+  if (confirmCostumeBadgeEl) {
+    confirmCostumeBadgeEl.textContent = 'いしょう：' + (selectedCharacter.costumeName || 'ノーマル');
+  }
+  if (confirmPowerBadgeEl) {
+    confirmPowerBadgeEl.textContent = selectedCharacter.kirakiraPower + ' KP';
+  }
+}
 
 function hideConfirmOverlay() {
   document.body.classList.remove('mode-confirm');
@@ -1423,9 +1120,10 @@ function hideConfirmOverlay() {
 function enterConfirmMode(characterId) {
   if (mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing') return;
   const wasVisible = characterVisible;
-  selectCharacter(characterId, !wasVisible);
+  selectCharacter(characterId, !wasVisible, null);
   mode = 'confirm';
   confirmEnteredAt = performance.now();
+  marker.costumeCandidateId = null;
   expression = 'happy';
   drawFace();
   jumpBoost = 0.85;
@@ -1434,15 +1132,9 @@ function enterConfirmMode(characterId) {
   hideSongSelectOverlay();
   document.body.classList.remove('mode-result', 'mode-setup');
   document.body.classList.add('mode-confirm');
+  updateConfirmOverlayUI();
   if (charConfirmOverlayEl) {
-    charConfirmOverlayEl.style.setProperty('--char-accent', selectedCharacter.cardAccent);
-    charConfirmOverlayEl.style.setProperty('--char-accent2', selectedCharacter.cardAccent2);
-    charConfirmOverlayEl.style.setProperty('--char-light', selectedCharacter.cardLight);
-    charConfirmOverlayEl.style.setProperty('--char-dark', selectedCharacter.cardDark);
     charConfirmOverlayEl.classList.remove('hidden');
-  }
-  if (confirmCharNameEl) {
-    confirmCharNameEl.textContent = selectedCharacter.name;
   }
 }
 
@@ -1452,6 +1144,19 @@ function confirmCharacterStart() {
   sfx.unlock();
   sfx.playButton();
   enterSongSelectMode();
+}
+
+function returnToCharacterScan() {
+  stopPreviewFade(false);
+  hideConfirmOverlay();
+  hideSongSelectOverlay();
+  hideCharacter();
+  selectedCostumeCard = null;
+  marker.candidateId = null;
+  marker.costumeCandidateId = null;
+  mode = 'scanning';
+  showTargetGuide(0.5, 0.5, '◇');
+  setStatus('カードのマーカーを、中央の枠（' + getMarkerPositionGuideText() + 'の小さい四角）に合わせて見せてください。');
 }
 
 function enterScanningMode() {
@@ -1698,39 +1403,79 @@ function detectMarker(now) {
     gray[i] = (image.data[j] * 77 + image.data[j + 1] * 150 + image.data[j + 2] * 29) >> 8;
   }
 
-  const found = detectMarkers(gray, detectCanvas.width, detectCanvas.height);
+  const found = window.MarkerDetector.detect(gray, detectCanvas.width, detectCanvas.height, CARD_DATA.MARKER_ENTRIES);
   if (!found.length) return;
-  const chosen = found.find(m => (mode === 'playing' || mode === 'confirm') && m.id === selectedCharacter.id) || found[0];
-  if (mode === 'confirm' && chosen.id !== selectedCharacter.id) return;
-  const id = chosen.id;
-  const corners = chosen.corners;
-  const cx = corners.reduce((sum, pt) => sum + pt.x, 0) / 4;
-  const cy = corners.reduce((sum, pt) => sum + pt.y, 0) / 4;
 
   const coordScale = cameraSettings.zoom < 1 ? cameraSettings.zoom : 1;
   const mapX = x => 0.5 + ((cameraSettings.flipX ? 1 - x : x) - 0.5) * coordScale;
   const mapY = y => 0.5 + ((cameraSettings.flipY ? 1 - y : y) - 0.5) * coordScale;
 
-  marker.id = id;
-  marker.rawX = mapX(cx);
-  marker.rawY = mapY(cy);
-  marker.x += (marker.rawX - marker.x) * 0.45;
-  marker.y += (marker.rawY - marker.y) * 0.45;
-  marker.corners = corners.map(pt => ({ x: mapX(pt.x), y: mapY(pt.y) }));
-  marker.lastSeenAt = performance.now();
-  marker.visible = true;
+  function updateMarkerPose(target) {
+    const corners = target.corners;
+    const cx = corners.reduce((sum, pt) => sum + pt.x, 0) / 4;
+    const cy = corners.reduce((sum, pt) => sum + pt.y, 0) / 4;
+    marker.id = target.id;
+    marker.rawX = mapX(cx);
+    marker.rawY = mapY(cy);
+    marker.x += (marker.rawX - marker.x) * 0.45;
+    marker.y += (marker.rawY - marker.y) * 0.45;
+    marker.corners = corners.map(pt => ({ x: mapX(pt.x), y: mapY(pt.y) }));
+    marker.lastSeenAt = performance.now();
+    marker.visible = true;
+  }
 
   if (mode === 'scanning') {
+    const charHit = found.find(m => {
+      const card = CARD_DATA.getCardById(m.id);
+      return card && card.type === 'character';
+    });
+    if (!charHit) {
+      setStatus('先にキャラカード（ノーマル）をカメラに見せてください。');
+      return;
+    }
+    const id = charHit.id;
+    const card = CARD_DATA.getCardById(id);
+    updateMarkerPose(charHit);
     if (marker.candidateId !== id) {
       marker.candidateId = id;
       marker.candidateSince = performance.now();
       sfx.playScan();
-      selectCharacter(id, true);
-      setStatus(CHARACTERS[id].name + ' のカードを読み取りました。そのまま少し待ってね。');
+      selectCharacter(id, true, null);
+      setStatus(card.name + ' のカードを読み取りました。そのまま少し待ってね。');
     } else if (performance.now() - marker.candidateSince >= CONFIG.scanStableMs) {
       enterConfirmMode(id);
     }
+    return;
   }
+
+  if (mode === 'confirm') {
+    const costumeHit = found.find(m => {
+      const card = CARD_DATA.getCardById(m.id);
+      return card && card.type === 'costume';
+    });
+    if (costumeHit) {
+      const costumeCard = CARD_DATA.getCardById(costumeHit.id);
+      updateMarkerPose(costumeHit);
+      if (selectedCostumeCard && selectedCostumeCard.id === costumeCard.id) return;
+      if (marker.costumeCandidateId !== costumeCard.id) {
+        marker.costumeCandidateId = costumeCard.id;
+        marker.costumeCandidateSince = performance.now();
+        sfx.playScan();
+      } else if (performance.now() - marker.costumeCandidateSince >= CONFIG.scanStableMs) {
+        marker.costumeCandidateId = null;
+        applyCostume(costumeCard);
+      }
+      return;
+    }
+    const ownCharHit = found.find(m => m.id === selectedCharacterCard.id);
+    if (ownCharHit) {
+      updateMarkerPose(ownCharHit);
+    }
+    return;
+  }
+
+  const chosen = found.find(m => mode === 'playing' && m.id === selectedCharacterCard.id) || found[0];
+  updateMarkerPose(chosen);
 }
 
 function drawCameraOverlay() {
@@ -2157,7 +1902,7 @@ async function startCountdown(characterId) {
   hideSongSelectOverlay();
   document.body.classList.remove('mode-result');
   clearConfetti();
-  selectCharacter(characterId, !characterVisible);
+  selectCharacter(characterId, !characterVisible, selectedCostumeCard);
   mode = 'countdown';
   resetScore();
   expression = 'happy';
@@ -2385,229 +2130,20 @@ function finishGame() {
   setStatus('もう1回遊ぶ場合は「もう1回ライブ」を押して、カードをカメラに見せてください。');
 }
 
-/* ---------------- 印刷用カード & 開発者用一覧 ---------------- */
-function drawMarkerCanvas(canvas, id) {
-  const ctx = canvas.getContext('2d');
-  const cell = canvas.width / 6;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const code = MARKER_CODES[id];
-  ctx.fillStyle = '#fff';
-  for (let r = 0; r < 4; r++) {
-    for (let col = 0; col < 4; col++) {
-      if (code[r * 4 + col] === 1) {
-        ctx.fillRect((col + 1) * cell, (r + 1) * cell, cell, cell);
-      }
-    }
-  }
-}
-
-function createCardElement(c, markerCanvasId = '') {
-  const card = document.createElement('div');
-  card.className = 'printCard';
-  card.style.setProperty('--card-accent', c.cardAccent);
-  card.style.setProperty('--card-accent2', c.cardAccent2);
-  card.style.setProperty('--card-light', c.cardLight);
-  card.style.setProperty('--card-dark', c.cardDark);
-  const idAttr = markerCanvasId ? ' id="' + markerCanvasId + '"' : '';
-  const cardNo = 'MP-' + String(c.id + 1).padStart(3, '0');
-  const starsText = '★'.repeat(Math.max(1, Math.min(5, c.rarity || 1)));
-  card.innerHTML =
-    '<div class="printCardInner">' +
-      '<div class="cardTopMeta">' +
-        '<span class="cardNo">' + cardNo + '</span>' +
-        '<span class="cardRarity">' + starsText + '</span>' +
-      '</div>' +
-      '<div class="cardHeader">' +
-        '<span class="cardHeaderStar">✦</span>' +
-        '<span class="cardCostume">' + (c.costumeName || 'ノーマル') + '</span>' +
-        '<span class="cardHeaderStar">✦</span>' +
-      '</div>' +
-      '<div class="drawArea">' +
-        '<span class="areaDecor tl">✦</span>' +
-        '<span class="areaDecor tr">◆</span>' +
-        '<span class="areaDecor bl">✧</span>' +
-        '<span class="areaDecor br">♥</span>' +
-      '</div>' +
-      '<div class="cardBottom">' +
-        '<div class="cardMeta">' +
-          '<div class="cardPill cardNamePill">' +
-            '<span class="pillTag">なまえ</span>' +
-            '<div class="cardName">' + c.name + '</div>' +
-          '</div>' +
-          '<div class="cardPill cardPowerPill">' +
-            '<span class="pillTag">キラキラパワー</span>' +
-            '<div class="cardPower">' +
-              '<span class="cardPowerNum">' + c.kirakiraPower + '</span>' +
-              '<span class="cardPowerUnit">KP</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="cardLogoBadge">MaiPri</div>' +
-        '</div>' +
-        '<div class="markerCol">' +
-          '<span class="markerLabel">スキャン</span>' +
-          '<div class="markerBox"><canvas' + idAttr + ' width="360" height="360"></canvas></div>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
-  return card;
-}
-
-function buildPrintCards() {
-  const sheet = $('printSheet');
-  if (sheet.dataset.built) return;
-  sheet.dataset.built = '1';
-  CHARACTERS.forEach(c => {
-    const card = createCardElement(c, 'marker-' + c.id);
-    sheet.appendChild(card);
-    drawMarkerCanvas(document.getElementById('marker-' + c.id), c.id);
-  });
-}
-
+/* ---------------- 印刷用カード & 開発者用一覧 ----------------
+   描画本体は cardView.js（window.CardView）へ分離。 */
 function printCards() {
-  buildPrintCards();
-  setTimeout(() => window.print(), 80);
-}
-
-// 開発者用一覧の3Dプレビュー（WebGLコンテキストは共有1つのみ使用）
-const DEV_PREVIEW_SIZE = 240;
-let devPreviewRenderer = null;
-let devPreviewScene = null;
-let devPreviewCamera = null;
-let devCatalogEntries = [];
-
-function ensureDevPreviewRenderer() {
-  if (devPreviewRenderer) return true;
-  try {
-    devPreviewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    devPreviewRenderer.setPixelRatio(1);
-    devPreviewRenderer.setSize(DEV_PREVIEW_SIZE, DEV_PREVIEW_SIZE);
-    devPreviewRenderer.outputEncoding = THREE.sRGBEncoding;
-    devPreviewRenderer.setClearColor(0x000000, 0);
-
-    devPreviewScene = new THREE.Scene();
-    devPreviewScene.add(new THREE.AmbientLight(0xffffff, 0.98));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.65);
-    dl.position.set(2, 4, 5);
-    devPreviewScene.add(dl);
-
-    devPreviewCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
-    devPreviewCamera.position.set(0, 0.15, 3.3);
-    devPreviewCamera.lookAt(0, 0, 0);
-    return true;
-  } catch (err) {
-    console.warn('開発者一覧の3Dプレビュー初期化に失敗', err);
-    return false;
-  }
-}
-
-function buildDevCatalog() {
-  if (!devCatalogGridEl || devCatalogGridEl.dataset.built) return;
-  devCatalogGridEl.dataset.built = '1';
-  devCatalogEntries = [];
-  if (devCatalogCountEl) {
-    devCatalogCountEl.textContent = CHARACTERS.length + '件';
-  }
-  const has3d = ensureDevPreviewRenderer();
-
-  CHARACTERS.forEach(c => {
-    const item = document.createElement('article');
-    item.className = 'devCardRow';
-
-    const modelWrap = document.createElement('div');
-    modelWrap.className = 'devModelBox';
-    const previewCanvas = document.createElement('canvas');
-    previewCanvas.className = 'devModelCanvas';
-    previewCanvas.width = DEV_PREVIEW_SIZE;
-    previewCanvas.height = DEV_PREVIEW_SIZE;
-    modelWrap.appendChild(previewCanvas);
-    const modelLabel = document.createElement('span');
-    modelLabel.className = 'devModelOutfit';
-    modelLabel.textContent = 'outfit: ' + c.outfitKey;
-    modelWrap.appendChild(modelLabel);
-
-    const cardWrap = document.createElement('div');
-    cardWrap.className = 'devCardPreviewWrap';
-    const cardScaler = document.createElement('div');
-    cardScaler.className = 'devCardScaler';
-    const cardEl = createCardElement(c);
-    cardScaler.appendChild(cardEl);
-    cardWrap.appendChild(cardScaler);
-    const markerCanvas = cardEl.querySelector('canvas');
-    if (markerCanvas) drawMarkerCanvas(markerCanvas, c.id);
-
-    const mult = CARD_DATA.getScoreMultiplier(c.kirakiraPower).toFixed(2);
-    const infoWrap = document.createElement('div');
-    infoWrap.className = 'devCardInfo';
-    infoWrap.innerHTML =
-      '<div class="devInfoTitle">' +
-        '<span class="devIdBadge">ID ' + c.id + '</span>' +
-        '<span class="devCharName">' + c.displayName + '</span>' +
-      '</div>' +
-      '<dl class="devInfoList">' +
-        '<div><dt>キャラ素体</dt><dd>' + c.name + ' (charId: ' + c.characterId + ')</dd></div>' +
-        '<div><dt>衣装 / キー</dt><dd>' + c.costumeName + ' / <code>' + c.outfitKey + '</code></dd></div>' +
-        '<div><dt>レアリティ</dt><dd>' + '★'.repeat(c.rarity) + ' (' + c.rarity + ')</dd></div>' +
-        '<div class="devPowerRow"><dt>キラキラパワー</dt><dd><strong>' + c.kirakiraPower + '</strong><span class="devMultBadge">×' + mult + '</span></dd></div>' +
-        '<div><dt>カラー</dt><dd class="devSwatches">' +
-          '<span title="body: ' + c.body + '" style="background:' + c.body + '"></span>' +
-          '<span title="accent: ' + c.cardAccent + '" style="background:' + c.cardAccent + '"></span>' +
-          '<span title="accent2: ' + c.cardAccent2 + '" style="background:' + c.cardAccent2 + '"></span>' +
-          '<span title="light: ' + c.cardLight + '" style="background:' + c.cardLight + '"></span>' +
-          '<span title="dark: ' + c.cardDark + '" style="background:' + c.cardDark + '"></span>' +
-        '</dd></div>' +
-      '</dl>';
-
-    item.appendChild(modelWrap);
-    item.appendChild(cardWrap);
-    item.appendChild(infoWrap);
-    devCatalogGridEl.appendChild(item);
-
-    if (has3d) {
-      const built = buildMaimaiModel(c, 'happy', false);
-      built.group.visible = false;
-      devPreviewScene.add(built.group);
-      devCatalogEntries.push({
-        card: c,
-        canvas: previewCanvas,
-        ctx: previewCanvas.getContext('2d'),
-        group: built.group,
-        leftWingPivot: built.leftWingPivot,
-        rightWingPivot: built.rightWingPivot
-      });
-    }
-  });
-}
-
-function renderDevCatalogPreviews(t) {
-  if (!devPreviewRenderer || !devCatalogEntries.length) return;
-  for (let i = 0; i < devCatalogEntries.length; i++) {
-    const entry = devCatalogEntries[i];
-    const g = entry.group;
-    g.visible = true;
-    g.rotation.y = Math.sin(t * 0.9 + i * 0.65) * 0.52 + (t * 0.35);
-    g.rotation.z = Math.sin(t * 1.4 + i) * 0.05;
-    g.position.y = Math.sin(t * 2.1 + i * 0.8) * 0.08;
-    const flap = Math.sin(t * 7.5 + i) * 0.35;
-    if (entry.leftWingPivot && entry.rightWingPivot) {
-      entry.leftWingPivot.rotation.y = -0.58 + flap * 0.62;
-      entry.rightWingPivot.rotation.y = 0.58 - flap * 0.62;
-    }
-    devPreviewRenderer.render(devPreviewScene, devPreviewCamera);
-    entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
-    entry.ctx.drawImage(devPreviewRenderer.domElement, 0, 0);
-    g.visible = false;
-  }
+  window.CardView.printCards();
 }
 
 function openDevCatalog() {
   if (mode !== 'idle') return;
-  buildDevCatalog();
+  window.CardView.buildDevCatalog();
   mode = 'devCatalog';
   document.body.classList.add('mode-dev-catalog');
   $('startPanel').classList.add('hidden');
   if (devCatalogOverlayEl) devCatalogOverlayEl.classList.remove('hidden');
-  renderDevCatalogPreviews(performance.now() / 1000);
+  window.CardView.renderDevCatalogPreviews(performance.now() / 1000);
 }
 
 function closeDevCatalog() {
@@ -2691,17 +2227,20 @@ if (charConfirmOverlayEl) {
   });
 }
 
+if (confirmBackBtnEl) {
+  confirmBackBtnEl.addEventListener('click', e => {
+    e.stopPropagation();
+    sfx.unlock();
+    sfx.playButton();
+    returnToCharacterScan();
+  });
+}
+
 if (songBackToCharBtnEl) {
   songBackToCharBtnEl.addEventListener('click', () => {
     sfx.unlock();
     sfx.playButton();
-    stopPreviewFade(false);
-    hideSongSelectOverlay();
-    hideCharacter();
-    marker.candidateId = null;
-    mode = 'scanning';
-    showTargetGuide(0.5, 0.5, '◇');
-    setStatus('カードのマーカーを、中央の枠（' + getMarkerPositionGuideText() + 'の小さい四角）に合わせて見せてください。');
+    returnToCharacterScan();
   });
 }
 
@@ -2814,21 +2353,16 @@ function animate(now) {
   if (mode === 'scanning' && marker.candidateId !== null &&
       performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
     marker.candidateId = null;
-  } else if (mode === 'confirm' &&
+  } else if (mode === 'confirm' && marker.costumeCandidateId !== null &&
       performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
-    hideConfirmOverlay();
-    hideCharacter();
-    marker.candidateId = null;
-    mode = 'scanning';
-    showTargetGuide(0.5, 0.5, '◇');
-    setStatus('カードのマーカーを、中央の枠（' + getMarkerPositionGuideText() + 'の小さい四角）に合わせて見せてください。');
+    marker.costumeCandidateId = null;
   }
   updateDebugMarker();
   drawCameraOverlay();
 
   const t = now / 1000;
   if (mode === 'devCatalog') {
-    renderDevCatalogPreviews(t);
+    window.CardView.renderDevCatalogPreviews(t);
   }
   updateAndDrawConfetti(dt, t);
 

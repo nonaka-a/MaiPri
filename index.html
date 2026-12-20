@@ -192,11 +192,16 @@
 <section id="charConfirmOverlay" class="charConfirmOverlay hidden" aria-label="キャラクター確認">
   <div class="confirmTop">
     <span class="panelRibbon confirmRibbon">✦ MEMBER READY ✦</span>
+    <div class="confirmMetaBadges">
+      <span id="confirmCostumeBadge" class="confirmCostumeBadge">いしょう：ノーマル</span>
+      <span id="confirmPowerBadge" class="confirmPowerBadge">500 KP</span>
+    </div>
   </div>
   <div id="confirmCharGap" class="confirmCharGap" aria-hidden="true"></div>
   <div class="confirmBottom">
     <div id="confirmCharName" class="confirmCharName"></div>
     <p class="confirmQuestion">この子でゲームをはじめる？</p>
+    <p class="confirmCostumeHint">いしょうカードを見せると着せ替えできるよ！</p>
     <div class="confirmHint">
       <span class="hintBadge">クリック</span>
       <span class="hintSep">・</span>
@@ -205,6 +210,7 @@
       <span class="hintBadge">Space</span>
       <span class="hintText">でスタート！</span>
     </div>
+    <button id="confirmBackBtn" type="button" class="ghost confirmBackBtn">← キャラをえらびなおす</button>
   </div>
 </section>
 
@@ -252,9 +258,12 @@
 <audio id="bgm" preload="auto"></audio>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="cards.js?v=1"></script>
+<script src="cards.js?v=2"></script>
+<script src="marker.js?v=1"></script>
+<script src="maimaiModel.js?v=1"></script>
+<script src="cardView.js?v=1"></script>
 <script src="sound.js?v=4"></script>
 <script src="liveStage3d.js?v=1"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

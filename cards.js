@@ -3,11 +3,12 @@
 /*
   MaiPri キャラクター・衣装カードデータ
   - BASE_CHARACTERS: キャラ素体（顔・体色・アウトラインなど）
-  - CARDS: 印刷するカード1枚ごとの定義（マーカーコード・衣装・キラキラパワー・カード色）
-  - 新しい衣装カードを増やす場合は CARDS に要素を追加する。
+  - CHARACTER_CARDS: ベースとなるキャラカード（type: 'character', 基本パワー 500）
+  - COSTUME_CARDS: 着せ替え用の衣装カード（type: 'costume', 装着時は衣装パワーに塗り替え）
+  - 衣装カードを追加する際は COSTUME_CARDS に id: 10 以降で要素を追加する。
 */
 window.CardData = (() => {
-  const POWER_BASE = 1000;
+  const POWER_BASE = 500;
 
   const BASE_CHARACTERS = [
     {
@@ -18,7 +19,7 @@ window.CardData = (() => {
       mouth: '#4a0b0b',
       tongue: '#8f1d1d',
       outline: 0x3b0d0c,
-      ringColor: 0xff6b8b
+      ringColor: 0xff5a68
     },
     {
       id: 1,
@@ -52,13 +53,14 @@ window.CardData = (() => {
     }
   ];
 
-  const CARDS = [
+  const CHARACTER_CARDS = [
     {
       id: 0,
+      type: 'character',
       characterId: 0,
       costumeName: 'ノーマル',
       rarity: 1,
-      kirakiraPower: 1000,
+      kirakiraPower: 500,
       outfitKey: 'default',
       markerCode: ['0001', '0010', '0110', '1110'],
       cardAccent: '#e62e3d',
@@ -69,10 +71,11 @@ window.CardData = (() => {
     },
     {
       id: 1,
+      type: 'character',
       characterId: 1,
       costumeName: 'ノーマル',
       rarity: 1,
-      kirakiraPower: 1000,
+      kirakiraPower: 500,
       outfitKey: 'default',
       markerCode: ['1010', '1011', '1001', '0010'],
       cardAccent: '#f2c200',
@@ -83,10 +86,11 @@ window.CardData = (() => {
     },
     {
       id: 2,
+      type: 'character',
       characterId: 2,
       costumeName: 'ノーマル',
       rarity: 1,
-      kirakiraPower: 1000,
+      kirakiraPower: 500,
       outfitKey: 'default',
       markerCode: ['0101', '0100', '1100', '0111'],
       cardAccent: '#8b46e8',
@@ -97,10 +101,11 @@ window.CardData = (() => {
     },
     {
       id: 3,
+      type: 'character',
       characterId: 3,
       costumeName: 'ノーマル',
       rarity: 1,
-      kirakiraPower: 1000,
+      kirakiraPower: 500,
       outfitKey: 'default',
       markerCode: ['1011', '0101', '1101', '1100'],
       cardAccent: '#ff52a0',
@@ -110,6 +115,23 @@ window.CardData = (() => {
       ringColor: 0xff80c2
     }
   ];
+
+  // 衣装カード追加用テンプレート:
+  // {
+  //   id: 10,
+  //   type: 'costume',
+  //   costumeName: 'スターリーリボン',
+  //   rarity: 3,
+  //   kirakiraPower: 900,
+  //   outfitKey: 'starryRibbon',
+  //   markerCode: ['...', '...', '...', '...'],
+  //   cardAccent: '#ff52a0',
+  //   cardAccent2: '#ffa3cc',
+  //   cardLight: '#fff0f7',
+  //   cardDark: '#8a1450',
+  //   ringColor: 0xff80c2
+  // }
+  const COSTUME_CARDS = [];
 
   function toMarkerBits(rows) {
     if (Array.isArray(rows) && rows.length === 16 && typeof rows[0] === 'number') {
@@ -135,13 +157,14 @@ window.CardData = (() => {
     return Math.round(baseScore * getScoreMultiplier(power));
   }
 
-  const CATALOG = CARDS.map(card => {
+  function normalizeCharacterCard(card) {
     const base = getBaseCharacterById(card.characterId);
     const costumeName = card.costumeName || 'ノーマル';
     const power = normalizePower(card.kirakiraPower);
     return {
       id: card.id,
       cardId: card.id,
+      type: 'character',
       characterId: base.id,
       name: base.name,
       displayName: costumeName !== 'ノーマル' ? base.name + '（' + costumeName + '）' : base.name,
@@ -161,23 +184,104 @@ window.CardData = (() => {
       cardDark: card.cardDark,
       markerCode: toMarkerBits(card.markerCode)
     };
-  });
+  }
 
-  const MARKER_CODES = CATALOG.map(c => c.markerCode);
+  function normalizeCostumeCard(card) {
+    const costumeName = card.costumeName || 'いしょう';
+    const power = normalizePower(card.kirakiraPower);
+    return {
+      id: card.id,
+      cardId: card.id,
+      type: 'costume',
+      characterId: null,
+      name: costumeName,
+      displayName: costumeName,
+      costumeName,
+      rarity: Math.max(1, Number(card.rarity) || 1),
+      kirakiraPower: power,
+      outfitKey: card.outfitKey || 'default',
+      body: null,
+      cheek: null,
+      mouth: null,
+      tongue: null,
+      outline: null,
+      ringColor: card.ringColor !== undefined ? card.ringColor : null,
+      cardAccent: card.cardAccent || '#ff52a0',
+      cardAccent2: card.cardAccent2 || '#ffa3cc',
+      cardLight: card.cardLight || '#fff0f7',
+      cardDark: card.cardDark || '#8a1450',
+      markerCode: toMarkerBits(card.markerCode)
+    };
+  }
+
+  const CHARACTER_CATALOG = CHARACTER_CARDS.map(normalizeCharacterCard);
+  const COSTUME_CATALOG = COSTUME_CARDS.map(normalizeCostumeCard);
+  const CATALOG = CHARACTER_CATALOG.concat(COSTUME_CATALOG);
+
+  const MARKER_ENTRIES = CATALOG.map(c => ({ id: c.id, code: c.markerCode }));
+  const MARKER_CODE_MAP = new Map(CATALOG.map(c => [c.id, c.markerCode]));
 
   function getCardById(id) {
-    return CATALOG.find(c => c.id === id) || CATALOG[0];
+    return CATALOG.find(c => c.id === id) || null;
+  }
+
+  function getDefaultCharacterCard() {
+    return CHARACTER_CATALOG[0];
+  }
+
+  function getCharacterCards() {
+    return CHARACTER_CATALOG;
+  }
+
+  function getCostumeCards() {
+    return COSTUME_CATALOG;
+  }
+
+  function getMarkerCodeById(id) {
+    return MARKER_CODE_MAP.get(id) || null;
+  }
+
+  // キャラカードに衣装カードを重ねた実行用プロフィールを返す。
+  // 衣装がある場合は kirakiraPower は足し算せず、衣装のパワーへ塗り替える。
+  function buildEquipped(charCard, costumeCard = null) {
+    const base = charCard && charCard.type === 'character' ? charCard : getDefaultCharacterCard();
+    if (!costumeCard || costumeCard.type !== 'costume') {
+      return {
+        ...base,
+        costumeId: null
+      };
+    }
+    return {
+      ...base,
+      costumeId: costumeCard.id,
+      costumeName: costumeCard.costumeName,
+      displayName: base.name + '（' + costumeCard.costumeName + '）',
+      rarity: costumeCard.rarity,
+      kirakiraPower: costumeCard.kirakiraPower,
+      outfitKey: costumeCard.outfitKey,
+      ringColor: costumeCard.ringColor !== null ? costumeCard.ringColor : base.ringColor,
+      cardAccent: costumeCard.cardAccent || base.cardAccent,
+      cardAccent2: costumeCard.cardAccent2 || base.cardAccent2,
+      cardLight: costumeCard.cardLight || base.cardLight,
+      cardDark: costumeCard.cardDark || base.cardDark
+    };
   }
 
   return {
     POWER_BASE,
     BASE_CHARACTERS,
-    CARDS,
+    CHARACTER_CARDS,
+    COSTUME_CARDS,
     CATALOG,
-    MARKER_CODES,
+    MARKER_ENTRIES,
     getBaseCharacterById,
     getCardById,
+    getDefaultCharacterCard,
+    getCharacterCards,
+    getCostumeCards,
+    getMarkerCodeById,
     getScoreMultiplier,
-    calcScoreWithPower
+    calcScoreWithPower,
+    buildEquipped
   };
 })();
