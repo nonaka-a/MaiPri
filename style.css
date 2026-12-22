@@ -1663,6 +1663,70 @@ button.ghost:active {
     0 0.6mm 0 #0f4280;
 }
 
+/* 衣装カード：ふわふわスカイ（水色×白のパキッと配色） */
+.printCard[data-outfit="fuwafuwaSky"] {
+  --card-accent: #45b8ff;
+  --card-accent2: #ffffff;
+  --card-light: #eef9ff;
+  --card-dark: #12508a;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.72) 0.45mm, transparent 0.55mm) 0 0 / 3.4mm 3.4mm,
+    linear-gradient(155deg, #45b8ff 0% 50%, #9ad9ff 50% 100%);
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .printCardInner {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.35) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.35) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    #45b8ff;
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .cardHeader {
+  background: #ffffff;
+  border-color: #12508a;
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .cardHeaderStar {
+  color: #45b8ff;
+  text-shadow: 0 0.2mm 0 #12508a;
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .drawArea {
+  box-shadow:
+    inset 0 0 0 0.55mm #45b8ff,
+    0 0.6mm 0 rgba(18, 80, 138, 0.25);
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .cardNamePill {
+  background: #ffffff;
+  border-color: #12508a;
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .cardLogoBadge {
+  background: #12508a;
+}
+
+.printCard[data-outfit="fuwafuwaSky"] .markerBox {
+  box-shadow:
+    0 0 0 0.45mm #45b8ff,
+    0 0.6mm 0 #12508a;
+}
+
+.charConfirmOverlay[data-outfit="fuwafuwaSky"] .confirmCostumeBadge {
+  background: #45b8ff;
+  border-color: #fff;
+  box-shadow: 0 0 0 2.5px #12508a, 0 6px 14px rgba(18, 80, 138, 0.35);
+  color: #fff;
+}
+
 @media print {
   * {
     -webkit-print-color-adjust: exact !important;

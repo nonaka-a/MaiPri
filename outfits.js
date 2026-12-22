@@ -116,6 +116,127 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createFuwafuwaSkyTexture() {
+    const w = 1024;
+    const h = 512;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const skyColor = '#4cb8ff';
+    const whiteColor = '#ffffff';
+    const outlineColor = '#240b09';
+    const scallopCount = 12;
+
+    // 上側のもこもこ波線パス（目の上端 y ≈ h * 0.400 より上）
+    const topBaseY = h * 0.340;
+    const topAmp = h * 0.032;
+    const drawTopWave = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, topBaseY);
+      const segW = w / scallopCount;
+      for (let i = scallopCount - 1; i >= 0; i--) {
+        const x0 = i * segW;
+        const x1 = x0 + segW;
+        const xm = (x0 + x1) * 0.5;
+        ctx.quadraticCurveTo(xm, topBaseY + topAmp * 2, x0, topBaseY);
+      }
+      ctx.closePath();
+    };
+
+    // 上側：白ベース＋水色キャップ（白と水色の境目は線なし）
+    ctx.save();
+    drawTopWave();
+    ctx.fillStyle = whiteColor;
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = skyColor;
+    ctx.fillRect(0, 0, w, h * 0.250);
+    ctx.restore();
+
+    // 上側の波線のみ黒茶アウトライン
+    ctx.beginPath();
+    const segW = w / scallopCount;
+    ctx.moveTo(0, topBaseY);
+    for (let i = 0; i < scallopCount; i++) {
+      const x0 = i * segW;
+      const x1 = x0 + segW;
+      const xm = (x0 + x1) * 0.5;
+      ctx.quadraticCurveTo(xm, topBaseY + topAmp * 2, x1, topBaseY);
+    }
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 下側のもこもこ波線パス（口の下端 y ≈ h * 0.633 より下）
+    const botBaseY = h * 0.688;
+    const botAmp = h * 0.032;
+    const drawBottomWave = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(w, h);
+      ctx.lineTo(w, botBaseY);
+      for (let i = scallopCount - 1; i >= 0; i--) {
+        const x0 = i * segW;
+        const x1 = x0 + segW;
+        const xm = (x0 + x1) * 0.5;
+        ctx.quadraticCurveTo(xm, botBaseY - botAmp * 2, x0, botBaseY);
+      }
+      ctx.closePath();
+    };
+
+    // 下側：白ベース＋水色ボトム（白と水色の境目は線なし）
+    ctx.save();
+    drawBottomWave();
+    ctx.fillStyle = whiteColor;
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = skyColor;
+    ctx.fillRect(0, h * 0.765, w, h * 0.235);
+    ctx.restore();
+
+    // 下側の波線のみ黒茶アウトライン
+    ctx.beginPath();
+    ctx.moveTo(0, botBaseY);
+    for (let i = 0; i < scallopCount; i++) {
+      const x0 = i * segW;
+      const x1 = x0 + segW;
+      const xm = (x0 + x1) * 0.5;
+      ctx.quadraticCurveTo(xm, botBaseY - botAmp * 2, x1, botBaseY);
+    }
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // no02: ふわふわスカイ
+  register('fuwafuwaSky', {
+    build(group, card, ctx = {}) {
+      const bodyRadius = ctx.bodyRadius !== undefined ? ctx.bodyRadius : 0.6;
+      const shellTex = createFuwafuwaSkyTexture();
+      const shellGeo = new THREE.SphereGeometry(bodyRadius * 1.028, 40, 40);
+      const shellMat = new THREE.MeshBasicMaterial({
+        map: shellTex,
+        alphaTest: 0.5
+      });
+      const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+      shellMesh.rotation.y = -Math.PI * 0.5;
+      group.add(shellMesh);
+    }
+  });
+
   return {
     register,
     has,

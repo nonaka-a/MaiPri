@@ -146,6 +146,21 @@ window.CardData = (() => {
       cardLight: '#fffbe6',
       cardDark: '#1b538a',
       ringColor: 0xffe04a
+    },
+    {
+      id: 11,
+      cardNo: 'CS-002',
+      type: 'costume',
+      costumeName: 'ふわふわスカイ',
+      rarity: 1,
+      kirakiraPower: 600,
+      outfitKey: 'fuwafuwaSky',
+      markerCode: ['0011', '0111', '1000', '1011'],
+      cardAccent: '#45b8ff',
+      cardAccent2: '#ffffff',
+      cardLight: '#eef9ff',
+      cardDark: '#12508a',
+      ringColor: 0x6cd2ff
     }
   ];
 
