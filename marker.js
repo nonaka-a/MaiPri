@@ -5,14 +5,27 @@
   IDが飛び番でも扱えるよう { id, code } の配列を受け取って判定する。
 */
 window.MarkerDetector = (() => {
-  function rotateCode(bits) {
-    const out = new Array(16);
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        out[r * 4 + c] = bits[(3 - c) * 4 + r];
-      }
-    }
-    return out;
+  const ROT_INDICES = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [12, 8, 4, 0, 13, 9, 5, 1, 14, 10, 6, 2, 15, 11, 7, 3],
+    [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+    [3, 7, 11, 15, 2, 6, 10, 14, 1, 5, 9, 13, 0, 4, 8, 12]
+  ];
+
+  let bufW = 0;
+  let bufH = 0;
+  let integral = null;
+  let black = null;
+  let labels = null;
+  const parent = [0];
+
+  function ensureBuffers(width, height) {
+    if (bufW === width && bufH === height) return;
+    bufW = width;
+    bufH = height;
+    integral = new Int32Array((width + 1) * (height + 1));
+    black = new Uint8Array(width * height);
+    labels = new Int32Array(width * height);
   }
 
   function solveHomography(src, dst) {
@@ -53,32 +66,41 @@ window.MarkerDetector = (() => {
   function detect(gray, width, height, markerEntries) {
     if (!Array.isArray(markerEntries) || !markerEntries.length) return [];
 
-    const integral = new Int32Array((width + 1) * (height + 1));
+    ensureBuffers(width, height);
+    const iStride = width + 1;
+    const totalPixels = width * height;
+
     for (let y = 0; y < height; y++) {
       let rowSum = 0;
+      const gRow = y * width;
+      const prevRow = y * iStride;
+      const curRow = prevRow + iStride;
       for (let x = 0; x < width; x++) {
-        rowSum += gray[y * width + x];
-        integral[(y + 1) * (width + 1) + x + 1] = integral[y * (width + 1) + x + 1] + rowSum;
+        rowSum += gray[gRow + x];
+        integral[curRow + x + 1] = integral[prevRow + x + 1] + rowSum;
       }
     }
 
-    const black = new Uint8Array(width * height);
     const R = Math.max(14, Math.round(width / 32));
     for (let y = 0; y < height; y++) {
-      const y0 = Math.max(0, y - R);
-      const y1 = Math.min(height, y + R + 1);
+      const y0 = y > R ? y - R : 0;
+      const y1 = y + R + 1 < height ? y + R + 1 : height;
+      const row0 = y0 * iStride;
+      const row1 = y1 * iStride;
+      const dy = y1 - y0;
+      const gRow = y * width;
       for (let x = 0; x < width; x++) {
-        const x0 = Math.max(0, x - R);
-        const x1 = Math.min(width, x + R + 1);
-        const sum = integral[y1 * (width + 1) + x1] - integral[y0 * (width + 1) + x1]
-                  - integral[y1 * (width + 1) + x0] + integral[y0 * (width + 1) + x0];
-        const mean = sum / ((x1 - x0) * (y1 - y0));
-        black[y * width + x] = gray[y * width + x] < mean - 11 ? 1 : 0;
+        const x0 = x > R ? x - R : 0;
+        const x1 = x + R + 1 < width ? x + R + 1 : width;
+        const sum = integral[row1 + x1] - integral[row0 + x1]
+                  - integral[row1 + x0] + integral[row0 + x0];
+        const mean = sum / ((x1 - x0) * dy);
+        black[gRow + x] = gray[gRow + x] < mean - 11 ? 1 : 0;
       }
     }
 
-    const labels = new Int32Array(width * height);
-    const parent = [0];
+    parent.length = 1;
+    parent[0] = 0;
     function find(a) {
       while (parent[a] !== a) {
         parent[a] = parent[parent[a]];
@@ -92,18 +114,21 @@ window.MarkerDetector = (() => {
       if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
     }
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (!black[i]) continue;
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        if (!black[i]) {
+          labels[i] = 0;
+          continue;
+        }
         const left = x > 0 ? labels[i - 1] : 0;
         const top = y > 0 ? labels[i - width] : 0;
         if (!left && !top) {
-          parent.push(parent.length);
-          labels[i] = parent.length - 1;
+          const nextLabel = parent.length;
+          parent.push(nextLabel);
+          labels[i] = nextLabel;
         } else if (left && top) {
-          labels[i] = Math.min(left, top);
-          union(left, top);
+          labels[i] = left < top ? left : top;
+          if (left !== top) union(left, top);
         } else {
           labels[i] = left || top;
         }
@@ -111,11 +136,11 @@ window.MarkerDetector = (() => {
     }
 
     const comps = new Map();
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (!labels[i]) continue;
-        const root = find(labels[i]);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        const lbl = labels[i];
+        if (!lbl) continue;
+        const root = find(lbl);
         let c = comps.get(root);
         if (!c) {
           c = {
@@ -141,8 +166,12 @@ window.MarkerDetector = (() => {
     }
 
     const results = [];
-    const minArea = width * height * 0.00035;
-    const maxArea = width * height * 0.22;
+    const minArea = totalPixels * 0.00035;
+    const maxArea = totalPixels * 0.22;
+    const samples = new Array(36);
+    const cells = new Array(36);
+    const inner = new Array(16);
+
     for (const c of comps.values()) {
       const bw = c.maxX - c.minX + 1;
       const bh = c.maxY - c.minY + 1;
@@ -160,33 +189,40 @@ window.MarkerDetector = (() => {
       );
       if (!H) continue;
 
-      const samples = [];
       let lo = 255;
       let hi = 0;
+      let si = 0;
       for (let r = 0; r < 6; r++) {
+        const vCoord = (r + 0.5) / 6;
         for (let col = 0; col < 6; col++) {
-          const p = applyHomography(H, (col + 0.5) / 6, (r + 0.5) / 6);
+          const p = applyHomography(H, (col + 0.5) / 6, vCoord);
           let sum = 0;
           let n = 0;
+          const cx = Math.round(p.x);
+          const cy = Math.round(p.y);
           for (let dy = -1; dy <= 1; dy++) {
+            const py = cy + dy;
+            if (py < 0 || py >= height) continue;
+            const gRow = py * width;
             for (let dx = -1; dx <= 1; dx++) {
-              const px = Math.round(p.x) + dx;
-              const py = Math.round(p.y) + dy;
-              if (px >= 0 && px < width && py >= 0 && py < height) {
-                sum += gray[py * width + px];
+              const px = cx + dx;
+              if (px >= 0 && px < width) {
+                sum += gray[gRow + px];
                 n++;
               }
             }
           }
           const v = n ? sum / n : 255;
-          samples.push(v);
+          samples[si++] = v;
           if (v < lo) lo = v;
           if (v > hi) hi = v;
         }
       }
       if (hi - lo < 45) continue;
-      const threshold = (lo + hi) / 2;
-      const cells = samples.map(v => v > threshold ? 1 : 0);
+      const threshold = (lo + hi) * 0.5;
+      for (let i = 0; i < 36; i++) {
+        cells[i] = samples[i] > threshold ? 1 : 0;
+      }
 
       let borderErrors = 0;
       for (let i = 0; i < 6; i++) {
@@ -194,29 +230,34 @@ window.MarkerDetector = (() => {
       }
       if (borderErrors > 3) continue;
 
-      const inner = [];
-      for (let r = 1; r < 5; r++) {
-        for (let col = 1; col < 5; col++) {
-          inner.push(cells[r * 6 + col]);
-        }
+      for (let r = 0; r < 4; r++) {
+        const srcRow = (r + 1) * 6 + 1;
+        const dstRow = r * 4;
+        inner[dstRow] = cells[srcRow];
+        inner[dstRow + 1] = cells[srcRow + 1];
+        inner[dstRow + 2] = cells[srcRow + 2];
+        inner[dstRow + 3] = cells[srcRow + 3];
       }
 
       let best = null;
       for (let idx = 0; idx < markerEntries.length; idx++) {
         const entry = markerEntries[idx];
-        let code = entry.code;
+        const code = entry.code;
         for (let rot = 0; rot < 4; rot++) {
+          const map = ROT_INDICES[rot];
           let dist = 0;
           for (let i = 0; i < 16; i++) {
-            if (inner[i] !== code[i]) dist++;
+            if (inner[i] !== code[map[i]]) {
+              dist++;
+              if (dist > 2) break;
+            }
           }
-          if (!best || dist < best.dist) {
+          if (dist <= 2 && (!best || dist < best.dist)) {
             best = { id: entry.id, rot, dist };
           }
-          code = rotateCode(code);
         }
       }
-      if (!best || best.dist > 2) continue;
+      if (!best) continue;
 
       results.push({
         id: best.id,

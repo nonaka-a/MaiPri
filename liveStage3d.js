@@ -758,7 +758,128 @@ window.LiveStage3D = (() => {
     }
   }
 
-  function update({ active = false, dt = 0.016, t = 0, beatPhase = 0, phase = '', mode = '', character = null } = {}) {
+  const CAMERA_CUTS = [
+    { px: 0,    py: 1.45, pz: 9.4, lx: 0,    ly: 0.85, lz: -1.6, fov: 46, dx: 0.42, dy: 0.12, dz: -0.25 },
+    { px: -4.2, py: 0.35, pz: 7.6, lx: 0.4,  ly: 1.25, lz: -2.2, fov: 48, dx: 0.65, dy: 0.18, dz: 0.0 },
+    { px: 4.2,  py: 0.35, pz: 7.6, lx: -0.4, ly: 1.25, lz: -2.2, fov: 48, dx: -0.65, dy: 0.18, dz: 0.0 },
+    { px: 0,    py: 4.6,  pz: 8.2, lx: 0,    ly: 0.1,  lz: -1.4, fov: 50, dx: 0.55, dy: -0.35, dz: -0.4 },
+    { px: 0,    py: 1.15, pz: 6.2, lx: 0,    ly: 1.55, lz: -3.2, fov: 44, dx: 0.28, dy: 0.22, dz: -0.35 },
+    { px: -3.6, py: 3.6,  pz: 7.8, lx: 0.2,  ly: 0.5,  lz: -1.8, fov: 48, dx: 0.48, dy: -0.28, dz: 0.0 },
+    { px: 3.6,  py: 3.6,  pz: 7.8, lx: -0.2, ly: 0.5,  lz: -1.8, fov: 48, dx: -0.48, dy: -0.28, dz: 0.0 }
+  ];
+
+  function applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase }) {
+    let px = Math.sin(t * 0.28) * (mode === 'confirm' ? 0.35 : 0.55);
+    let py = 1.35 + Math.sin(t * 0.42) * 0.14;
+    let pz = 9.2;
+    let lx = 0;
+    let ly = 0.85;
+    let lz = -1.6;
+    let fov = 46;
+    let roll = 0;
+
+    if (mode === 'playing') {
+      const barBeat = Math.max(0, Number.isFinite(rawBeatPhase) ? rawBeatPhase : 0);
+      const measureIdx = Math.floor(barBeat / 8); // 2小節（8拍）ごとに切り替え
+      const measureProg = (barBeat % 8) / 8; // 0 -> 1
+
+      if (rawPhase === 'chorusIntro') {
+        // サビ直前のドリーイン＋期待感の揺れ
+        px = Math.sin(t * 2.2) * 1.1;
+        py = 1.2 + Math.sin(t * 1.8) * 0.25;
+        pz = 8.4 - Math.min(1.6, measureProg * 1.6);
+        ly = 1.35;
+        lz = -2.6;
+        fov = 44;
+        roll = Math.sin(t * 3.0) * 0.035;
+      } else if (rawPhase === 'chorus') {
+        // サビ中：2小節ごとのカット切り替え＋ダイナミックなカメラワーク
+        const modeIdx = measureIdx % 6;
+        const ease = 0.5 - 0.5 * Math.cos(measureProg * Math.PI);
+        if (modeIdx === 0) {
+          // ステージ左→右へのローアングル・スイープ
+          const ang = -0.68 + measureProg * 1.36;
+          px = Math.sin(ang) * 7.8;
+          pz = Math.cos(ang) * 7.4;
+          py = 0.45 + Math.sin(measureProg * Math.PI) * 0.85;
+          ly = 1.3;
+          lz = -2.2;
+          fov = 50 - beatPulse * 2.2;
+          roll = Math.sin(ang) * -0.06;
+        } else if (modeIdx === 1) {
+          // 正面からハートアーチへ急ズームイン
+          px = Math.sin(measureProg * Math.PI * 2) * 0.65;
+          py = 1.15 + ease * 0.55;
+          pz = 9.8 - ease * 3.8;
+          ly = 1.45;
+          lz = -3.0;
+          fov = 50 - ease * 8;
+          roll = Math.sin(measureProg * Math.PI) * 0.04;
+        } else if (modeIdx === 2) {
+          // クレーンアップ（下から見上げつつ引き）
+          px = -3.4 + ease * 2.2;
+          py = -0.15 + ease * 4.4;
+          pz = 6.2 + ease * 2.8;
+          lx = 0.3;
+          ly = 1.0 - ease * 0.6;
+          lz = -1.8;
+          fov = 48;
+          roll = -0.045 * (1 - ease);
+        } else if (modeIdx === 3) {
+          // 右→左へのオービット・ハイアングル
+          const ang = 0.72 - measureProg * 1.44;
+          px = Math.sin(ang) * 8.2;
+          pz = Math.cos(ang) * 7.2;
+          py = 3.2 - Math.sin(measureProg * Math.PI) * 1.4;
+          ly = 0.8;
+          lz = -1.8;
+          fov = 50 - beatPulse * 2.5;
+          roll = Math.sin(ang) * 0.055;
+        } else if (modeIdx === 4) {
+          // 右寄りクローズアップから斜め引き
+          px = 2.8 - ease * 5.6;
+          py = 1.35 + Math.sin(measureProg * Math.PI * 2) * 0.4;
+          pz = 5.6 + ease * 3.2;
+          lx = (0.5 - ease) * 0.8;
+          ly = 1.35;
+          lz = -2.4;
+          fov = 46 - beatPulse * 1.8;
+          roll = (0.5 - ease) * 0.08;
+        } else {
+          // 旋回トップダウンから正面へ着地
+          px = Math.sin(measureProg * Math.PI) * 4.5;
+          py = 4.9 - ease * 3.3;
+          pz = 6.6 + ease * 2.4;
+          ly = 0.3 + ease * 0.8;
+          lz = -1.6;
+          fov = 52 - ease * 6;
+          roll = Math.sin(measureProg * Math.PI) * -0.05;
+        }
+      } else {
+        // 通常時：2小節ごとのカット切り替え＋穏やかなドリフト
+        const cut = CAMERA_CUTS[measureIdx % CAMERA_CUTS.length];
+        px = cut.px + cut.dx * measureProg;
+        py = cut.py + cut.dy * measureProg;
+        pz = cut.pz + cut.dz * measureProg;
+        lx = cut.lx;
+        ly = cut.ly;
+        lz = cut.lz;
+        fov = cut.fov;
+      }
+    }
+
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(px, py, pz);
+    camera.lookAt(lx, ly, lz);
+    if (roll !== 0) {
+      camera.rotation.z += roll;
+    }
+  }
+
+  function update({ active = false, dt = 0.016, t = 0, beatPhase = 0, rawBeatPhase = null, phase = '', rawPhase = '', mode = '', character = null } = {}) {
     if (failed) return;
     if (active && !initialized) {
       if (!init()) return;
@@ -789,10 +910,7 @@ window.LiveStage3D = (() => {
 
     const speedMul = (phase === 'normal2' || phase === 'interval2') ? 1.38 : (mode === 'confirm' ? 0.78 : 1.0);
 
-    // ほんのりカメラ呼吸で立体感を強調
-    camera.position.x = Math.sin(t * 0.28) * (mode === 'confirm' ? 0.35 : 0.55);
-    camera.position.y = 1.35 + Math.sin(t * 0.42) * 0.14;
-    camera.lookAt(0, 0.85, -1.6);
+    applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase });
 
     // 空シェーダー更新
     if (skyUniforms) {

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MaiPri LIVE STAGE</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="ambientDecor" aria-hidden="true">
@@ -88,6 +88,18 @@
       <path id="traceProgressPath" class="traceProgressPath" d="" />
       <g id="tracePointsLayer"></g>
     </svg>
+  </div>
+
+  <div id="chorusOverlay" class="chorusOverlay hidden" aria-hidden="true">
+    <div class="chorusBadge">
+      <span class="chorusBadgeStar">★</span>
+      <span id="chorusBadgeTitle" class="chorusBadgeTitle">サビ 1</span>
+      <span id="chorusBadgeSub" class="chorusBadgeSub">ノーツにカードを合わせてね！</span>
+      <span class="chorusBadgeStar">★</span>
+    </div>
+    <div id="chorusLanes" class="chorusLanes"></div>
+    <div id="chorusJudgeLine" class="chorusJudgeLine"></div>
+    <div id="chorusNotesLayer" class="chorusNotesLayer"></div>
   </div>
 
   <div id="phaseBanner" class="phaseBanner hidden" aria-hidden="true">
@@ -259,11 +271,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="cards.js?v=2"></script>
+<script src="songs.js?v=1"></script>
 <script src="marker.js?v=1"></script>
 <script src="maimaiModel.js?v=1"></script>
 <script src="cardView.js?v=1"></script>
 <script src="sound.js?v=4"></script>
 <script src="liveStage3d.js?v=1"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

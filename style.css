@@ -962,8 +962,241 @@ body.mode-result .resultScreen {
 .resultStats {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
+}
+
+.rStatCard.achievement {
+  background: linear-gradient(180deg, #fff6fb 0%, #e6f4ff 100%);
+  box-shadow:
+    0 0 0 2.5px #5ce1ff,
+    0 8px 22px rgba(64, 24, 92, 0.3);
+}
+
+.rStatCard.achievement .rStatValue {
+  color: #3f46c9;
+}
+
+@media (max-width: 760px) {
+  .resultStats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .resultStats .rStatCard.achievement {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------------- サビ特殊演奏（縦/横フローノーツ） ---------------- */
+.chorusOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 224, 246, 0.14) 0%, rgba(114, 58, 178, 0.16) 72%, rgba(48, 18, 76, 0.24) 100%);
+}
+
+.chorusBadge {
+  position: absolute;
+  top: clamp(78px, 12vh, 108px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 20px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  background: linear-gradient(90deg, rgba(255, 79, 163, 0.94) 0%, rgba(143, 107, 255, 0.94) 52%, rgba(56, 214, 255, 0.94) 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 212, 82, 0.72),
+    0 10px 26px rgba(86, 26, 120, 0.36);
+  color: #ffffff;
+  white-space: nowrap;
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 rgba(120, 26, 98, 0.55);
+}
+
+.chorusBadgeStar {
+  color: #fff3a1;
+  text-shadow: 0 0 8px rgba(255, 212, 82, 0.95);
+}
+
+.chorusLanes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.chorusLaneGuide {
+  position: absolute;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 192, 234, 0.16) 72%, rgba(255, 255, 255, 0.08) 100%);
+  border: 2px dashed rgba(255, 255, 255, 0.38);
+  border-radius: 20px;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.chorusOverlay.vertical .chorusLaneGuide {
+  top: 10%;
+  bottom: 10%;
+  width: 22%;
+  transform: translateX(-50%);
+}
+
+.chorusOverlay.horizontal .chorusLaneGuide {
+  left: 8%;
+  right: 8%;
+  height: 21%;
+  transform: translateY(-50%);
+  background: linear-gradient(270deg, rgba(255, 255, 255, 0.04) 0%, rgba(164, 232, 255, 0.18) 72%, rgba(255, 255, 255, 0.08) 100%);
+}
+
+.chorusLaneGuide.active {
+  border-color: rgba(255, 240, 160, 0.95);
+  background: linear-gradient(180deg, rgba(255, 238, 168, 0.14) 0%, rgba(255, 118, 196, 0.30) 76%, rgba(255, 255, 255, 0.18) 100%);
+  box-shadow: inset 0 0 22px rgba(255, 224, 128, 0.38), 0 0 18px rgba(255, 79, 163, 0.32);
+}
+
+.chorusLaneTarget {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  border: 4px solid rgba(255, 255, 255, 0.92);
+  background: rgba(255, 79, 163, 0.16);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 212, 82, 0.62),
+    0 0 20px rgba(255, 255, 255, 0.48);
+  color: #ffffff;
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(132, 24, 96, 0.65);
+}
+
+.chorusOverlay.vertical .chorusLaneTarget {
+  bottom: 12%;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  width: min(14vw, 112px);
+  height: min(9vw, 68px);
+}
+
+.chorusOverlay.horizontal .chorusLaneTarget {
+  left: 14%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(10vw, 84px);
+  height: min(14vh, 92px);
+}
+
+.chorusLaneGuide.active .chorusLaneTarget {
+  border-color: #fff6b8;
+  background: rgba(255, 212, 82, 0.38);
+  box-shadow:
+    inset 0 0 0 3px #ffffff,
+    0 0 28px rgba(255, 212, 82, 0.92);
+}
+
+.chorusJudgeLine {
+  position: absolute;
+  z-index: 2;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25) 0%, #fff3a1 22%, #ff5ca8 50%, #fff3a1 78%, rgba(255, 255, 255, 0.25) 100%);
+  box-shadow: 0 0 18px rgba(255, 212, 82, 0.92), 0 0 32px rgba(255, 79, 163, 0.68);
+}
+
+.chorusOverlay.vertical .chorusJudgeLine {
+  left: 8%;
+  right: 8%;
+  bottom: 18%;
+  height: 6px;
+}
+
+.chorusOverlay.horizontal .chorusJudgeLine {
+  top: 12%;
+  bottom: 12%;
+  left: 18%;
+  width: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, #fff3a1 22%, #5ce1ff 50%, #fff3a1 78%, rgba(255, 255, 255, 0.25) 100%);
+  box-shadow: 0 0 18px rgba(92, 225, 255, 0.92), 0 0 32px rgba(143, 107, 255, 0.68);
+}
+
+.chorusNotesLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+.chorusNote {
+  position: absolute;
+  width: clamp(54px, 7.6vw, 84px);
+  height: clamp(54px, 7.6vw, 84px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  border: 4px solid #ffffff;
+  background: radial-gradient(circle at 30% 25%, #fff9c4 0%, #ff7ec2 52%, #b26bff 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 212, 82, 0.85),
+    0 0 24px rgba(255, 79, 163, 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  will-change: left, top, transform, opacity;
+}
+
+.chorusOverlay.horizontal .chorusNote {
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #6ce6ff 50%, #9b72ff 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 240, 150, 0.88),
+    0 0 24px rgba(92, 225, 255, 0.78),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+
+.chorusNote svg {
+  width: 74%;
+  height: 74%;
+  display: block;
+  filter: drop-shadow(0 2px 0 rgba(145, 36, 110, 0.65));
+}
+
+.chorusNote.inWindow {
+  transform: translate(-50%, -50%) scale(1.12);
+  box-shadow:
+    0 0 0 4px #fff3a1,
+    0 0 34px rgba(255, 228, 96, 0.98),
+    0 0 18px rgba(255, 79, 163, 0.92);
+}
+
+.chorusNote.hit {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1.72);
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+}
+
+.chorusNote.miss {
+  opacity: 0.22;
+  filter: grayscale(0.75);
+  transform: translate(-50%, -50%) scale(0.78);
+  transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+}
+
+@media (max-width: 760px) {
+  .chorusBadge {
+    top: 72px;
+    padding: 5px 14px;
+    font-size: 12px;
+  }
+  .chorusNote {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    border-width: 3px;
+  }
 }
 
 .rStatCard {

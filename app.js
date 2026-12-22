@@ -5,65 +5,19 @@
   - 四角マーカー（4×4）でキャラクターIDとカード位置を読み取る
   - まいまいの見た目は球体＋顔テクスチャ＋羽＋衣装フック
   - アイドル風のステージリング・キラキラ・回避移動・SE・全画面10段階採点・紙吹雪
+  - 楽曲データ・タイムライン・サビノーツ・達成率採点は songs.js（window.SongData）で管理
 */
 const CONFIG = {
   bpm: 120,
   firstBeatOffset: 0,
   gameSeconds: 90,
-  normal1End: 30,
-  interval1End: 35,
-  traceEnd: 55,
-  interval2End: 60,
   instructionSeconds: 2.2,
-  commandsPerSection: 10,
   scanStableMs: 500,
   markerLostGraceMs: 650
 };
 
-const SONGS = [
-  {
-    id: 'you-cant-be-an-idol',
-    title: 'アイドルになれない',
-    src: 'sounds/bgm_you-canx27t-be-an-idol.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  },
-  {
-    id: 'you-and-the-future',
-    title: 'キミと未来へ',
-    src: 'sounds/bgm_you-and-the-future.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  },
-  {
-    id: 'give-you-my-heart',
-    title: '私の心をあげる',
-    src: 'sounds/bgm_give-you-my-heart.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  },
-  {
-    id: 'memories-of-that-summer-day',
-    title: 'あの夏の日の記憶',
-    src: 'sounds/bgm_memories-of-that-summer-day.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  },
-  {
-    id: 'i-want-to-tell-you',
-    title: '言いたいんだけど',
-    src: 'sounds/bgm_i-want-to-tell-you.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  },
-  {
-    id: 'i-wish-summer-would-come-soon',
-    title: '早く夏になればいいのに',
-    src: 'sounds/bgm_i-wish-summer-would-come-soon-.mp3',
-    previewStart: 35,
-    gameSeconds: null
-  }
-];
+const SONG_DATA = window.SongData;
+const SONGS = SONG_DATA.SONGS;
 
 const CARD_DATA = window.CardData;
 const CHARACTERS = CARD_DATA.getCharacterCards();
@@ -143,6 +97,10 @@ let songConfirmOpenedAt = 0;
 let characterVisible = false;
 let appearProgress = 0;
 let score = 0;
+let baseScore = 0;
+let emittedNormalCount = 0;
+let traceSectionBaseScore = 0;
+let traceSectionCleared = false;
 let combo = 0;
 let maxCombo = 0;
 let successCount = 0;
@@ -151,7 +109,6 @@ let currentCommand = null;
 let commandStartedAt = 0;
 let commandJudged = true;
 let lastCommandKey = '';
-let normalCommandsDone = 0;
 let feedbackTimer = 0;
 let jumpBoost = 0;
 let sparkleBurst = 0;
@@ -189,6 +146,21 @@ const marker = {
 };
 
 const CONFETTI_COLORS = ['#ff5ca8', '#ffd452', '#70e1ff', '#b28cff', '#ff99cc', '#fff7a8', '#7cf5b7', '#ffffff'];
+
+function getCurrentBpm() {
+  return (selectedSong && Number.isFinite(selectedSong.bpm) && selectedSong.bpm > 0)
+    ? selectedSong.bpm
+    : CONFIG.bpm;
+}
+
+function addActionScore(basePts, countTowardAchievement = true) {
+  const pts = Math.max(0, Math.round(Number(basePts) || 0));
+  if (pts <= 0) return;
+  score += CARD_DATA.calcScoreWithPower(pts, selectedCharacter.kirakiraPower);
+  if (countTowardAchievement) {
+    baseScore += pts;
+  }
+}
 
 function resizeConfettiCanvas() {
   confettiCanvas.width = innerWidth;
@@ -823,9 +795,7 @@ function prepareBgmForSong(song) {
   bgm.volume = 1;
   bgm.src = song.src;
   bgm.load();
-  const initialSec = Number.isFinite(song.gameSeconds) && song.gameSeconds > 0
-    ? song.gameSeconds
-    : CONFIG.gameSeconds;
+  const initialSec = SONG_DATA.getSongDuration(song, CONFIG.gameSeconds);
   applyLiveTimeline(initialSec);
 }
 
@@ -1372,19 +1342,27 @@ async function startCamera() {
   }
 }
 
+let detectGray = null;
+
 function detectMarker(now) {
   if (debugMode || !cameraStream || videoEl.readyState < 2 || !videoEl.videoWidth) return;
-  if (now - lastDetectAt < 70) return;
+  if (now - lastDetectAt < 16) return;
   lastDetectAt = now;
 
   const vw = videoEl.videoWidth;
   const vh = videoEl.videoHeight;
-  const scale = Math.min(1, 800 / vw);
-  detectCanvas.width = Math.round(vw * scale);
-  detectCanvas.height = Math.round(vh * scale);
-  detectCtx.save();
-  if ('filter' in detectCtx) {
-    const detectBrightness = Math.max(0.6, Math.min(2.2, cameraSettings.brightness / DEFAULT_CAMERA_SETTINGS.brightness));
+  const scale = Math.min(1, 640 / vw);
+  const dw = Math.round(vw * scale);
+  const dh = Math.round(vh * scale);
+  if (detectCanvas.width !== dw || detectCanvas.height !== dh) {
+    detectCanvas.width = dw;
+    detectCanvas.height = dh;
+    detectGray = new Uint8Array(dw * dh);
+  }
+  const detectBrightness = Math.max(0.6, Math.min(2.2, cameraSettings.brightness / DEFAULT_CAMERA_SETTINGS.brightness));
+  const useFilter = 'filter' in detectCtx && Math.abs(detectBrightness - 1) > 0.08;
+  if (useFilter) {
+    detectCtx.save();
     detectCtx.filter = 'brightness(' + detectBrightness + ')';
   }
   if (cameraSettings.zoom > 1) {
@@ -1392,18 +1370,21 @@ function detectMarker(now) {
     const sh = vh / cameraSettings.zoom;
     const sx = (vw - sw) * 0.5;
     const sy = (vh - sh) * 0.5;
-    detectCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, detectCanvas.width, detectCanvas.height);
+    detectCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
   } else {
-    detectCtx.drawImage(videoEl, 0, 0, detectCanvas.width, detectCanvas.height);
+    detectCtx.drawImage(videoEl, 0, 0, dw, dh);
   }
-  detectCtx.restore();
-  const image = detectCtx.getImageData(0, 0, detectCanvas.width, detectCanvas.height);
-  const gray = new Uint8Array(detectCanvas.width * detectCanvas.height);
-  for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
-    gray[i] = (image.data[j] * 77 + image.data[j + 1] * 150 + image.data[j + 2] * 29) >> 8;
+  if (useFilter) {
+    detectCtx.restore();
+  }
+  const image = detectCtx.getImageData(0, 0, dw, dh);
+  const data = image.data;
+  const len = detectGray.length;
+  for (let i = 0, j = 0; i < len; i++, j += 4) {
+    detectGray[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
   }
 
-  const found = window.MarkerDetector.detect(gray, detectCanvas.width, detectCanvas.height, CARD_DATA.MARKER_ENTRIES);
+  const found = window.MarkerDetector.detect(detectGray, dw, dh, CARD_DATA.MARKER_ENTRIES);
   if (!found.length) return;
 
   const coordScale = cameraSettings.zoom < 1 ? cameraSettings.zoom : 1;
@@ -1414,11 +1395,21 @@ function detectMarker(now) {
     const corners = target.corners;
     const cx = corners.reduce((sum, pt) => sum + pt.x, 0) / 4;
     const cy = corners.reduce((sum, pt) => sum + pt.y, 0) / 4;
+    const nextX = mapX(cx);
+    const nextY = mapY(cy);
+    const moveDist = Math.hypot(nextX - marker.x, nextY - marker.y);
+    const wasLost = performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs;
     marker.id = target.id;
-    marker.rawX = mapX(cx);
-    marker.rawY = mapY(cy);
-    marker.x += (marker.rawX - marker.x) * 0.45;
-    marker.y += (marker.rawY - marker.y) * 0.45;
+    marker.rawX = nextX;
+    marker.rawY = nextY;
+    // 静止時の微小なブレだけ弱く抑え、移動時は遅延ゼロで即反映する
+    if (!wasLost && moveDist < 0.015) {
+      marker.x += (nextX - marker.x) * 0.45;
+      marker.y += (nextY - marker.y) * 0.45;
+    } else {
+      marker.x = nextX;
+      marker.y = nextY;
+    }
     marker.corners = corners.map(pt => ({ x: mapX(pt.x), y: mapY(pt.y) }));
     marker.lastSeenAt = performance.now();
     marker.visible = true;
@@ -1505,7 +1496,7 @@ function drawCameraOverlay() {
   overlayCtx.stroke();
 }
 
-/* ---------------- ゲーム進行 ---------------- */
+/* ---------------- ゲーム進行（タイムライン・なぞり・サビ特殊演奏） ---------------- */
 function clearResultTimers() {
   resultStarTimers.forEach(t => clearTimeout(t));
   resultStarTimers = [];
@@ -1518,6 +1509,13 @@ const traceGuideGlowEl = $('traceGuideGlow');
 const traceGuidePathEl = $('traceGuidePath');
 const traceProgressPathEl = $('traceProgressPath');
 const tracePointsLayerEl = $('tracePointsLayer');
+
+const chorusOverlayEl = $('chorusOverlay');
+const chorusBadgeTitleEl = $('chorusBadgeTitle');
+const chorusBadgeSubEl = $('chorusBadgeSub');
+const chorusLanesEl = $('chorusLanes');
+const chorusNotesLayerEl = $('chorusNotesLayer');
+
 const phaseBannerEl = $('phaseBanner');
 const phaseBannerRibbonEl = $('phaseBannerRibbon');
 const phaseBannerTitleEl = $('phaseBannerTitle');
@@ -1527,6 +1525,8 @@ const phaseBannerCountEl = $('phaseBannerCount');
 let liveStartedAt = 0;
 let liveElapsedSec = 0;
 let livePhase = '';
+let currentSegment = null;
+let currentSegmentKey = '';
 let lastBannerCount = -1;
 let traceShapeIndex = 0;
 let traceCheckpoints = [];
@@ -1535,49 +1535,54 @@ let traceProgress = 0;
 let traceCompleting = false;
 let traceNextTimer = 0;
 let nextCommandTimer = 0;
+let activeChorusState = null;
 
 let liveTimeline = {
   gameSeconds: CONFIG.gameSeconds,
-  normal1End: CONFIG.normal1End,
-  interval1End: CONFIG.interval1End,
-  traceEnd: CONFIG.traceEnd,
-  interval2End: CONFIG.interval2End,
-  normal2End: CONFIG.gameSeconds,
-  commandGapMs: 420
+  duration: CONFIG.gameSeconds,
+  events: [],
+  segments: [],
+  chorusPlans: new Map(),
+  traceCount: 0,
+  totalChorusNotes: 0,
+  totalNormalSeconds: CONFIG.gameSeconds,
+  commandGapMs: 560
 };
 
 function applyLiveTimeline(totalSeconds) {
-  const total = Math.max(30, Number.isFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : CONFIG.gameSeconds);
-  const scale = total < CONFIG.gameSeconds ? total / CONFIG.gameSeconds : 1;
-  const extra = Math.max(0, total - CONFIG.gameSeconds);
-  const extraInterval = extra >= 20 ? 2 : 0;
+  const fallback = SONG_DATA.getSongDuration(selectedSong, CONFIG.gameSeconds);
+  const total = Math.max(20, Number.isFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : fallback);
+  const built = SONG_DATA.buildSegments(selectedSong, total);
+  const chorusPlans = new Map();
+  let traceCount = 0;
+  let totalChorusNotes = 0;
 
-  const normal1Len = CONFIG.normal1End * scale;
-  const interval1Len = (CONFIG.interval1End - CONFIG.normal1End) * scale + extraInterval;
-  const traceLen = (CONFIG.traceEnd - CONFIG.interval1End) * scale;
-  const interval2Len = (CONFIG.interval2End - CONFIG.traceEnd) * scale + extraInterval;
-  const normal2Len = (CONFIG.gameSeconds - CONFIG.interval2End) * scale;
-
-  const normal1End = normal1Len;
-  const interval1End = normal1End + interval1Len;
-  const traceEnd = interval1End + traceLen;
-  const interval2End = traceEnd + interval2Len;
-  const normal2End = Math.min(total, interval2End + normal2Len);
+  built.events.forEach(ev => {
+    if (ev.type === 'chorus') {
+      const plan = SONG_DATA.buildChorusNotes(selectedSong, ev);
+      chorusPlans.set(ev.id, plan);
+      totalChorusNotes += plan.notes.length;
+    } else if (ev.type === 'trace') {
+      traceCount += 1;
+    }
+  });
 
   liveTimeline = {
-    gameSeconds: total,
-    normal1End,
-    interval1End,
-    traceEnd,
-    interval2End,
-    normal2End,
-    commandGapMs: Math.round(420 + Math.min(780, extra * 10))
+    gameSeconds: built.duration,
+    duration: built.duration,
+    events: built.events,
+    segments: built.segments,
+    chorusPlans,
+    traceCount,
+    totalChorusNotes,
+    totalNormalSeconds: SONG_DATA.calcTotalNormalSeconds(built),
+    commandGapMs: 560
   };
 }
 
 bgm.addEventListener('loadedmetadata', () => {
-  if ((mode === 'countdown' || mode === 'playing') && selectedSong && !selectedSong.gameSeconds) {
-    if (Number.isFinite(bgm.duration) && bgm.duration > 0) {
+  if ((mode === 'countdown' || mode === 'playing') && Number.isFinite(bgm.duration) && bgm.duration > 0) {
+    if (Math.abs(bgm.duration - liveTimeline.gameSeconds) > 1.2) {
       applyLiveTimeline(bgm.duration);
       if (mode === 'countdown') {
         updateHud(liveTimeline.gameSeconds);
@@ -1592,24 +1597,49 @@ bgm.addEventListener('ended', () => {
   }
 });
 
+function resampleClosedCheckpoints(guide, count) {
+  const n = guide.length;
+  const cumLen = [0];
+  let totalLen = 0;
+  for (let i = 0; i < n; i++) {
+    const a = guide[i];
+    const b = guide[(i + 1) % n];
+    totalLen += Math.hypot(b.x - a.x, b.y - a.y);
+    cumLen.push(totalLen);
+  }
+  const checkpoints = [];
+  let segIdx = 0;
+  for (let k = 0; k < count; k++) {
+    const targetDist = (k / count) * totalLen;
+    while (segIdx < n - 1 && cumLen[segIdx + 1] < targetDist) {
+      segIdx++;
+    }
+    const segStart = cumLen[segIdx];
+    const segLen = Math.max(1e-6, cumLen[segIdx + 1] - segStart);
+    const f = Math.max(0, Math.min(1, (targetDist - segStart) / segLen));
+    const a = guide[segIdx];
+    const b = guide[(segIdx + 1) % n];
+    const x = a.x + (b.x - a.x) * f;
+    const y = a.y + (b.y - a.y) * f;
+    checkpoints.push({ x, y, nx: x / 160, ny: y / 90 });
+  }
+  return checkpoints;
+}
+
 function buildHeartShape() {
   const cx = 80;
-  const cy = 47;
-  const sx = 2.35;
-  const sy = 2.12;
+  const cy = 48;
+  const sx = 2.05;
+  const sy = 1.72;
   const guide = [];
-  for (let i = 0; i < 72; i++) {
-    const t = (i / 72) * Math.PI * 2;
+  for (let i = 0; i < 120; i++) {
+    const t = (i / 120) * Math.PI * 2;
     const x = cx + 16 * Math.pow(Math.sin(t), 3) * sx;
     const y = cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sy;
     guide.push({ x, y });
   }
-  const checkpoints = [];
-  for (let i = 0; i < 24; i++) {
-    const idx = i * 3;
-    const p = guide[idx];
-    checkpoints.push({ x: p.x, y: p.y, nx: p.x / 160, ny: p.y / 90 });
-  }
+  // 弧長等間隔で24点を配置し、下端の引っかかりを防ぐ
+  const checkpoints = resampleClosedCheckpoints(guide, 24);
   return { key: 'heart', name: 'ハート', icon: '♥', guide, checkpoints };
 }
 
@@ -1635,10 +1665,23 @@ function buildDiamondShape() {
       checkpoints.push({ x, y, nx: x / 160, ny: y / 90 });
     }
   }
-  return { key: 'diamond', name: 'ダイヤ', icon: '◇', guide: verts, checkpoints };
+  return { key: 'rhombus', name: 'ひし形', icon: '◇', guide: verts, checkpoints };
 }
 
-const TRACE_SHAPES = [buildHeartShape(), buildDiamondShape()];
+function buildJewelShape() {
+  const verts = [
+    { x: 56, y: 29 },  // 左上肩
+    { x: 104, y: 29 }, // 右上肩
+    { x: 120, y: 45 }, // 右端（ガードル）
+    { x: 80, y: 78 },  // 下頂点（キュレット）
+    { x: 40, y: 45 }   // 左端（ガードル）
+  ];
+  const checkpoints = resampleClosedCheckpoints(verts, 24);
+  return { key: 'jewel', name: 'ダイヤ', icon: '💎', guide: verts, checkpoints };
+}
+
+const TRACE_SHAPES = [buildHeartShape(), buildDiamondShape(), buildJewelShape()];
+const TRACE_MAX_SHAPES_PER_SECTION = 3;
 
 function pointsToSvgPath(pts, closed = true) {
   if (!pts.length) return '';
@@ -1744,21 +1787,25 @@ function startTraceShape(index) {
   renderTraceProgress();
 }
 
+let traceShapesClearedInSection = 0;
+let traceSectionEndedEarly = false;
+
 function updateTrace() {
-  if (mode !== 'playing' || livePhase !== 'trace' || traceCompleting) return;
+  if (mode !== 'playing' || livePhase !== 'trace' || traceCompleting || traceSectionEndedEarly) return;
   const fresh = debugMode || performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   if (!fresh || !traceCheckpoints.length) return;
 
   const len = traceCheckpoints.length;
-  const hitRadius = 0.12;
+  const hitRadius = 0.145;
   let hit = false;
 
   const checkIndices = [traceProgress];
-  if (traceProgress > 0 && traceProgress + 1 < len) {
-    checkIndices.push(traceProgress + 1);
-  }
-  if (traceProgress > 0 && traceProgress + 2 < len) {
-    checkIndices.push(traceProgress + 2);
+  if (traceProgress > 0) {
+    for (let offset = 1; offset <= 4; offset++) {
+      if (traceProgress + offset < len) {
+        checkIndices.push(traceProgress + offset);
+      }
+    }
   }
 
   for (const idx of checkIndices) {
@@ -1773,7 +1820,13 @@ function updateTrace() {
   if (!hit) return;
 
   if (traceProgress < len) {
-    score += CARD_DATA.calcScoreWithPower(30, selectedCharacter.kirakiraPower);
+    const cpPts = SONG_DATA.SCORE_WEIGHTS.traceCheckpoint;
+    if (!traceSectionCleared && traceSectionBaseScore + cpPts <= SONG_DATA.SCORE_WEIGHTS.traceMaxPerSection - 1) {
+      traceSectionBaseScore += cpPts;
+      addActionScore(cpPts, true);
+    } else {
+      addActionScore(cpPts, false);
+    }
     jumpBoost = Math.max(jumpBoost, 0.35);
     sparkleBurst = Math.max(sparkleBurst, 0.42);
     if (window.LiveStage3D) window.LiveStage3D.triggerBurst(0.45);
@@ -1784,10 +1837,21 @@ function updateTrace() {
 
   traceProgress = len;
   traceCompleting = true;
+  traceShapesClearedInSection += 1;
   combo += 1;
   maxCombo = Math.max(maxCombo, combo);
   successCount += 1;
-  score += CARD_DATA.calcScoreWithPower(300 + Math.min(combo, 20) * 10, selectedCharacter.kirakiraPower);
+
+  if (!traceSectionCleared) {
+    const remaining = Math.max(0, SONG_DATA.SCORE_WEIGHTS.traceMaxPerSection - traceSectionBaseScore);
+    traceSectionBaseScore = SONG_DATA.SCORE_WEIGHTS.traceMaxPerSection;
+    traceSectionCleared = true;
+    addActionScore(remaining, true);
+  } else {
+    // 同一なぞり区間での2周目以降はスコアと演出のみ加算（達成率100%超過を防止）
+    addActionScore(SONG_DATA.SCORE_WEIGHTS.traceMaxPerSection, false);
+  }
+
   jumpBoost = 1.1;
   sparkleBurst = 1.2;
   if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.25);
@@ -1797,66 +1861,238 @@ function updateTrace() {
   if (combo >= 2) comboCardEl.classList.add('hot');
   if (traceOverlayEl) traceOverlayEl.classList.add('complete');
   renderTraceProgress();
-  showFeedback('きらきらクリア！ ★', true);
 
+  const finishedAll = traceShapesClearedInSection >= TRACE_MAX_SHAPES_PER_SECTION;
+  if (finishedAll) {
+    traceSectionEndedEarly = true;
+    showFeedback('なぞりコンプリート！ ★', true);
+    traceNextTimer = setTimeout(() => {
+      if (mode !== 'playing' || livePhase !== 'trace') return;
+      hideTraceOverlay();
+    }, 520);
+    return;
+  }
+
+  showFeedback('きらきらクリア！ ★', true);
   traceNextTimer = setTimeout(() => {
-    if (mode !== 'playing' || livePhase !== 'trace') return;
-    traceShapeIndex = (traceShapeIndex + 1) % TRACE_SHAPES.length;
+    if (mode !== 'playing' || livePhase !== 'trace' || traceSectionEndedEarly) return;
+    traceShapeIndex += 1;
     startTraceShape(traceShapeIndex);
   }, 520);
 }
 
-function getLivePhase(elapsedSec) {
-  if (elapsedSec < liveTimeline.normal1End) return 'normal1';
-  if (elapsedSec < liveTimeline.interval1End) return 'interval1';
-  if (elapsedSec < liveTimeline.traceEnd) return 'trace';
-  if (elapsedSec < liveTimeline.interval2End) return 'interval2';
-  if (elapsedSec < liveTimeline.normal2End) return 'normal2';
-  return 'outro';
+/* ---------------- サビ特殊演奏（縦/横フローノーツ） ---------------- */
+function hideChorusOverlay() {
+  activeChorusState = null;
+  if (chorusNotesLayerEl) chorusNotesLayerEl.innerHTML = '';
+  if (chorusLanesEl) chorusLanesEl.innerHTML = '';
+  if (chorusOverlayEl) {
+    chorusOverlayEl.classList.remove('vertical', 'horizontal');
+    chorusOverlayEl.classList.add('hidden');
+  }
 }
 
-function setLivePhase(nextPhase) {
-  if (nextPhase === livePhase) return;
-  livePhase = nextPhase;
+function startChorus(eventId) {
+  hideChorusOverlay();
+  const plan = liveTimeline.chorusPlans.get(eventId);
+  if (!plan || !chorusOverlayEl || !chorusLanesEl || !chorusNotesLayerEl) return;
+
+  // 再プレイ時にも正しく動くよう判定状態を初期化
+  const notes = plan.notes.map(n => ({
+    ...n,
+    judged: false,
+    result: null,
+    el: null
+  }));
+  const lanes = SONG_DATA.getLanesForDirection(plan.direction);
+  const laneEls = [];
+
+  chorusOverlayEl.classList.add(plan.direction);
+  if (chorusBadgeTitleEl) chorusBadgeTitleEl.textContent = plan.label || 'サビ！';
+  if (chorusBadgeSubEl) {
+    chorusBadgeSubEl.textContent = plan.direction === 'horizontal'
+      ? '横からくるノーツに合わせよう！'
+      : '上からくるノーツに合わせよう！';
+  }
+
+  chorusLanesEl.innerHTML = '';
+  lanes.forEach(lane => {
+    const laneEl = document.createElement('div');
+    laneEl.className = 'chorusLaneGuide';
+    if (plan.direction === 'horizontal') {
+      laneEl.style.top = (lane.pos * 100) + '%';
+    } else {
+      laneEl.style.left = (lane.pos * 100) + '%';
+    }
+    chorusLanesEl.appendChild(laneEl);
+    laneEls.push({ lane, el: laneEl });
+  });
+
+  chorusNotesLayerEl.innerHTML = '';
+  notes.forEach(note => {
+    const el = document.createElement('div');
+    el.className = 'chorusNote';
+    el.style.display = 'none';
+    el.innerHTML = getGuideIconSvg(note.arrow);
+    chorusNotesLayerEl.appendChild(el);
+    note.el = el;
+  });
+
+  activeChorusState = {
+    eventId: plan.eventId,
+    direction: plan.direction,
+    notes,
+    laneEls
+  };
+  chorusOverlayEl.classList.remove('hidden');
+}
+
+function updateChorus(nowSec) {
+  if (mode !== 'playing' || livePhase !== 'chorus' || !activeChorusState) return;
+  const fresh = debugMode || performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
+  const { direction, notes, laneEls } = activeChorusState;
+  const windowSec = SONG_DATA.CHORUS_NOTE_WINDOW_SEC;
+
+  // 現在マーカーが入っているレーンをハイライト
+  for (let i = 0; i < laneEls.length; i++) {
+    const item = laneEls[i];
+    item.el.classList.toggle('active', fresh && item.lane.test(marker));
+  }
+
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i];
+    const el = note.el;
+    if (!el) continue;
+
+    if (nowSec < note.spawnTime - 0.05) {
+      el.style.display = 'none';
+      continue;
+    }
+
+    const timeLeft = note.hitTime - nowSec;
+    const progress = (nowSec - note.spawnTime) / Math.max(0.1, note.travelSec);
+
+    if (progress > 1.38 && note.judged) {
+      el.style.display = 'none';
+      continue;
+    }
+
+    el.style.display = 'grid';
+    if (direction === 'horizontal') {
+      const xPct = 94 - progress * 76; // spawn=94% -> hit=18%
+      el.style.left = xPct.toFixed(2) + '%';
+      el.style.top = (note.lanePos * 100).toFixed(2) + '%';
+    } else {
+      const yPct = 6 + progress * 76; // spawn=6% -> hit=82%
+      el.style.left = (note.lanePos * 100).toFixed(2) + '%';
+      el.style.top = yPct.toFixed(2) + '%';
+    }
+
+    if (note.judged) continue;
+
+    const inWindow = Math.abs(timeLeft) <= windowSec;
+    el.classList.toggle('inWindow', inWindow);
+
+    if (inWindow && fresh && note.test(marker)) {
+      note.judged = true;
+      note.result = 'hit';
+      el.classList.remove('inWindow');
+      el.classList.add('hit');
+      combo += 1;
+      maxCombo = Math.max(maxCombo, combo);
+      successCount += 1;
+      addActionScore(SONG_DATA.SCORE_WEIGHTS.chorusNote, true);
+      jumpBoost = 0.95;
+      sparkleBurst = 1.05;
+      if (window.LiveStage3D) window.LiveStage3D.triggerBurst(combo >= 5 ? 1.25 : 0.95);
+      sfx.playSuccess(combo);
+      comboCardEl.classList.remove('hot');
+      void comboCardEl.offsetWidth;
+      if (combo >= 2) comboCardEl.classList.add('hot');
+      showFeedback(combo >= 5 ? 'シャイニー！ ★' : 'グッド！ ♪', true);
+      continue;
+    }
+
+    if (timeLeft < -windowSec) {
+      note.judged = true;
+      note.result = 'miss';
+      el.classList.remove('inWindow');
+      el.classList.add('miss');
+      combo = 0;
+      missCount += 1;
+      sfx.playMiss();
+      comboCardEl.classList.remove('hot');
+      showFeedback('おしい！', false);
+    }
+  }
+}
+
+function setLiveSegment(seg) {
+  if (!seg || seg.key === currentSegmentKey) return;
+  currentSegment = seg;
+  currentSegmentKey = seg.key;
+  livePhase = seg.phase;
   lastBannerCount = -1;
   clearTimeout(nextCommandTimer);
 
-  if (nextPhase === 'normal1') {
-    normalCommandsDone = 0;
+  if (seg.phase === 'normal') {
     hidePhaseBanner();
     hideTraceOverlay();
+    hideChorusOverlay();
     nextCommand();
-  } else if (nextPhase === 'interval1') {
+  } else if (seg.phase === 'traceIntro') {
     hideTargetGuide();
     hideTraceOverlay();
+    hideChorusOverlay();
     currentCommand = null;
     commandJudged = true;
-    showPhaseBanner('✦ SPECIAL TIME ✦', '形をなぞってね', 'ハートやダイヤをなぞってキラキラさせよう！', false);
+    showPhaseBanner('✦ TRACE TIME ✦', '形をなぞってね', 'ハートやダイヤをなぞってキラキラさせよう！', false);
     sfx.playAppear();
-  } else if (nextPhase === 'trace') {
+  } else if (seg.phase === 'trace') {
     hidePhaseBanner();
     hideTargetGuide();
+    hideChorusOverlay();
     currentCommand = null;
     commandJudged = true;
+    traceSectionBaseScore = 0;
+    traceSectionCleared = false;
+    traceShapesClearedInSection = 0;
+    traceSectionEndedEarly = false;
     traceShapeIndex = 0;
     startTraceShape(traceShapeIndex);
     sfx.playStart();
-  } else if (nextPhase === 'interval2') {
+  } else if (seg.phase === 'chorusIntro') {
+    hideTraceOverlay();
+    hideTargetGuide();
+    hideChorusOverlay();
+    currentCommand = null;
+    commandJudged = true;
+    const isHoriz = seg.direction === 'horizontal';
+    showPhaseBanner(
+      '★ CHORUS LIVE ★',
+      'さぁ！もりあがっていくよー！！',
+      isHoriz ? '横からくるノーツに合わせよう！' : '上からくるノーツに合わせよう！',
+      true
+    );
+    expression = 'happy';
+    drawFace();
+    jumpBoost = 1.1;
+    sparkleBurst = 1.15;
+    sfx.playAppear();
+  } else if (seg.phase === 'chorus') {
+    hidePhaseBanner();
     hideTraceOverlay();
     hideTargetGuide();
     currentCommand = null;
     commandJudged = true;
-    showPhaseBanner('✦ LAST SPURT ✦', 'ラストスパート！', 'もうすぐ通常ライブにもどるよ！', true);
-    sfx.playAppear();
-  } else if (nextPhase === 'normal2') {
-    normalCommandsDone = 0;
-    hidePhaseBanner();
-    hideTraceOverlay();
+    startChorus(seg.eventId);
     sfx.playStart();
-    nextCommand();
-  } else if (nextPhase === 'outro') {
+    sparkleBurst = 1.2;
+    if (window.LiveStage3D) window.LiveStage3D.triggerBurst(1.3);
+  } else if (seg.phase === 'outro') {
     hidePhaseBanner();
     hideTraceOverlay();
+    hideChorusOverlay();
     hideTargetGuide();
     currentCommand = null;
     commandJudged = true;
@@ -1870,6 +2106,10 @@ function setLivePhase(nextPhase) {
 function resetScore() {
   clearTimeout(nextCommandTimer);
   score = 0;
+  baseScore = 0;
+  emittedNormalCount = 0;
+  traceSectionBaseScore = 0;
+  traceSectionCleared = false;
   combo = 0;
   maxCombo = 0;
   successCount = 0;
@@ -1877,10 +2117,12 @@ function resetScore() {
   currentCommand = null;
   commandJudged = true;
   lastCommandKey = '';
-  normalCommandsDone = 0;
   livePhase = '';
+  currentSegment = null;
+  currentSegmentKey = '';
   liveElapsedSec = 0;
   hideTraceOverlay();
+  hideChorusOverlay();
   hidePhaseBanner();
   comboCardEl.classList.remove('hot');
   timeCardEl.classList.remove('urgent');
@@ -1931,7 +2173,7 @@ async function startPlaying() {
   bgm.loop = false;
   bgm.volume = 1;
   bgm.currentTime = 0;
-  if (selectedSong && !selectedSong.gameSeconds && Number.isFinite(bgm.duration) && bgm.duration > 0) {
+  if (Number.isFinite(bgm.duration) && bgm.duration > 0) {
     applyLiveTimeline(bgm.duration);
   }
   try {
@@ -1943,18 +2185,21 @@ async function startPlaying() {
   liveStartedAt = performance.now();
   liveElapsedSec = 0;
   livePhase = '';
-  setLivePhase('normal1');
+  currentSegment = null;
+  currentSegmentKey = '';
+  const initialSeg = SONG_DATA.findSegmentAt(liveTimeline, 0);
+  setLiveSegment(initialSeg);
 }
 
 function nextCommand() {
-  if (mode !== 'playing' || (livePhase !== 'normal1' && livePhase !== 'normal2')) return;
-  if (normalCommandsDone >= CONFIG.commandsPerSection) {
+  if (mode !== 'playing' || livePhase !== 'normal' || !currentSegment) return;
+  // 現在の通常区間終了まで1秒未満なら新規コマンドを出さない
+  if (currentSegment.end - liveElapsedSec < 1.0) {
     currentCommand = null;
     commandJudged = true;
     hideTargetGuide();
     return;
   }
-  normalCommandsDone += 1;
   let cmd;
   do {
     cmd = COMMANDS[Math.floor(Math.random() * COMMANDS.length)];
@@ -1963,19 +2208,20 @@ function nextCommand() {
   currentCommand = cmd;
   commandStartedAt = liveElapsedSec;
   commandJudged = false;
+  emittedNormalCount += 1;
   showTargetGuide(cmd.x, cmd.y, cmd.arrow);
   chooseCharacterSpot(true);
 }
 
 function judgeCommand(nowSec) {
-  if (mode !== 'playing' || (livePhase !== 'normal1' && livePhase !== 'normal2') || !currentCommand || commandJudged) return;
+  if (mode !== 'playing' || livePhase !== 'normal' || !currentCommand || commandJudged) return;
   const fresh = debugMode || performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   if (fresh && currentCommand.test(marker)) {
     commandJudged = true;
     combo += 1;
     maxCombo = Math.max(maxCombo, combo);
     successCount += 1;
-    score += CARD_DATA.calcScoreWithPower(100 + Math.min(combo, 20) * 10, selectedCharacter.kirakiraPower);
+    addActionScore(SONG_DATA.SCORE_WEIGHTS.normalCommand, true);
     jumpBoost = 1;
     sparkleBurst = 1;
     if (window.LiveStage3D) window.LiveStage3D.triggerBurst(combo >= 5 ? 1.15 : 0.85);
@@ -1987,7 +2233,7 @@ function judgeCommand(nowSec) {
     showFeedback(combo >= 5 ? 'パーフェクト！ ★' : 'グレート！ ♪', true);
     clearTimeout(nextCommandTimer);
     nextCommandTimer = setTimeout(() => {
-      if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
+      if (mode === 'playing' && livePhase === 'normal') nextCommand();
     }, liveTimeline.commandGapMs);
     return;
   }
@@ -2001,17 +2247,45 @@ function judgeCommand(nowSec) {
     showFeedback('ナイストライ！', false);
     clearTimeout(nextCommandTimer);
     nextCommandTimer = setTimeout(() => {
-      if (mode === 'playing' && (livePhase === 'normal1' || livePhase === 'normal2')) nextCommand();
+      if (mode === 'playing' && livePhase === 'normal') nextCommand();
     }, liveTimeline.commandGapMs);
   }
 }
 
-function calcStarRating() {
-  const total = successCount + missCount;
-  if (total === 0 || successCount === 0) return 1;
-  const rate = successCount / total;
-  const comboBonus = Math.min(1.5, maxCombo * 0.15);
-  return Math.max(1, Math.min(10, Math.round(rate * 8.5 + comboBonus)));
+// 途中終了でも公平な理論値（未消化の通常区間時間分を見込み加算）
+function calcRemainingNormalSecondsAt(elapsedSec) {
+  let rem = 0;
+  const segs = liveTimeline.segments || [];
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (s.phase !== 'normal') continue;
+    if (s.end <= elapsedSec) continue;
+    const from = Math.max(elapsedSec, s.start);
+    rem += Math.max(0, s.end - from);
+  }
+  return rem;
+}
+
+function calcExpectedTotals() {
+  const avgCmdSec = CONFIG.instructionSeconds + liveTimeline.commandGapMs / 1000;
+  const remNormalSec = calcRemainingNormalSecondsAt(liveElapsedSec);
+  const estRemainingNormal = remNormalSec > 1.0 ? Math.ceil(remNormalSec / avgCmdSec) : 0;
+  const totalNormalExpected = emittedNormalCount + estRemainingNormal;
+
+  const traceMax = liveTimeline.traceCount * SONG_DATA.SCORE_WEIGHTS.traceMaxPerSection;
+  const chorusMax = liveTimeline.totalChorusNotes * SONG_DATA.SCORE_WEIGHTS.chorusNote;
+  const normalMax = totalNormalExpected * SONG_DATA.SCORE_WEIGHTS.normalCommand;
+  const maxBaseScore = Math.max(100, traceMax + chorusMax + normalMax);
+
+  const totalNotes = Math.max(1, totalNormalExpected + liveTimeline.traceCount + liveTimeline.totalChorusNotes);
+  return { maxBaseScore, totalNotes };
+}
+
+function calcStarEvaluation() {
+  const { maxBaseScore, totalNotes } = calcExpectedTotals();
+  const achievementPct = SONG_DATA.calcAchievementPercent(baseScore, maxBaseScore, maxCombo, totalNotes);
+  const stars = SONG_DATA.calcStarsFromAchievement(achievementPct);
+  return { stars, achievementPct, maxBaseScore };
 }
 
 function getStarRankText(stars) {
@@ -2034,7 +2308,7 @@ function animateNumber(el, targetValue, durationMs, suffix = '') {
   requestAnimationFrame(step);
 }
 
-function runResultPresentation(stars) {
+function runResultPresentation(stars, achievementPct) {
   clearResultTimers();
   clearConfetti();
   resultRevealed = false;
@@ -2062,7 +2336,8 @@ function runResultPresentation(stars) {
     '<div class="rStatCard highlight"><span class="rStatLabel">SCORE</span><span class="rStatValue" id="rScoreVal">0</span></div>' +
     '<div class="rStatCard"><span class="rStatLabel">MAX COMBO</span><span class="rStatValue" id="rComboVal">0</span></div>' +
     '<div class="rStatCard"><span class="rStatLabel">SUCCESS</span><span class="rStatValue" id="rSuccessVal">0回</span></div>' +
-    '<div class="rStatCard"><span class="rStatLabel">NICE TRY</span><span class="rStatValue" id="rMissVal">0回</span></div>';
+    '<div class="rStatCard"><span class="rStatLabel">NICE TRY</span><span class="rStatValue" id="rMissVal">0回</span></div>' +
+    '<div class="rStatCard achievement"><span class="rStatLabel">達成率</span><span class="rStatValue" id="rRateVal">0%</span></div>';
 
   // Step 1: スコア類のカウントアップ
   resultStarTimers.push(setTimeout(() => {
@@ -2071,6 +2346,7 @@ function runResultPresentation(stars) {
     animateNumber($('rComboVal'), maxCombo, 650);
     animateNumber($('rSuccessVal'), successCount, 650, '回');
     animateNumber($('rMissVal'), missCount, 650, '回');
+    animateNumber($('rRateVal'), achievementPct, 780, '%');
   }, 420));
 
   // Step 2: 星を1つずつ丁寧に点灯（キャラも小さく喜んでジャンプ）
@@ -2094,7 +2370,7 @@ function runResultPresentation(stars) {
     resultPanelEl.classList.add('revealed');
     starRatingBoxEl.classList.add('revealed');
     resultTitleEl.textContent = selectedCharacter.name + ' と大成功！';
-    resultStarLabelEl.textContent = '★ ' + stars + ' / 10';
+    resultStarLabelEl.textContent = '★ ' + stars + ' / 10（' + achievementPct + '%）';
     resultRankEl.textContent = getStarRankText(stars);
     resultStarLabelEl.classList.add('show');
     resultRankEl.classList.add('show');
@@ -2120,13 +2396,14 @@ function finishGame() {
   drawFace();
   hideTargetGuide();
   hideTraceOverlay();
+  hideChorusOverlay();
   hidePhaseBanner();
   comboCardEl.classList.remove('hot');
   timeCardEl.classList.remove('urgent');
 
   resultPanelEl.classList.remove('hidden');
-  const stars = calcStarRating();
-  runResultPresentation(stars);
+  const { stars, achievementPct } = calcStarEvaluation();
+  runResultPresentation(stars, achievementPct);
   setStatus('もう1回遊ぶ場合は「もう1回ライブ」を押して、カードをカメラに見せてください。');
 }
 
@@ -2182,6 +2459,7 @@ $('resultTitleBtn').addEventListener('click', () => {
   hideConfirmOverlay();
   hideSongSelectOverlay();
   hideTraceOverlay();
+  hideChorusOverlay();
   hidePhaseBanner();
   bgm.loop = false;
   bgm.pause();
@@ -2206,6 +2484,7 @@ $('againBtn').addEventListener('click', () => {
   hideConfirmOverlay();
   hideSongSelectOverlay();
   hideTraceOverlay();
+  hideChorusOverlay();
   hidePhaseBanner();
   resultRevealed = false;
   document.body.classList.remove('mode-result');
@@ -2366,28 +2645,33 @@ function animate(now) {
   }
   updateAndDrawConfetti(dt, t);
 
-  let beatPhase = t * CONFIG.bpm / 60;
+  const rawBpm = getCurrentBpm();
+  const danceBpm = rawBpm > 145 ? rawBpm * 0.5 : rawBpm;
+  let beatPhase = t * danceBpm / 60;
+  let rawBeatPhase = t * rawBpm / 60;
+
   if (mode === 'playing') {
     liveElapsedSec = (now - liveStartedAt) / 1000;
-    beatPhase = Math.max(0, liveElapsedSec - CONFIG.firstBeatOffset) * CONFIG.bpm / 60;
+    const elapsedBeat = Math.max(0, liveElapsedSec - CONFIG.firstBeatOffset);
+    beatPhase = elapsedBeat * danceBpm / 60;
+    rawBeatPhase = elapsedBeat * rawBpm / 60;
     const left = liveTimeline.gameSeconds - liveElapsedSec;
     updateHud(left);
 
-    const nextPhase = getLivePhase(liveElapsedSec);
-    if (nextPhase !== livePhase) {
-      setLivePhase(nextPhase);
+    const seg = SONG_DATA.findSegmentAt(liveTimeline, liveElapsedSec);
+    if (seg.key !== currentSegmentKey) {
+      setLiveSegment(seg);
     }
 
-    if (livePhase === 'normal1' || livePhase === 'normal2') {
+    if (livePhase === 'normal') {
       if (currentCommand && !commandJudged) {
         const progress = Math.min(1, Math.max(0,
           (liveElapsedSec - commandStartedAt) / CONFIG.instructionSeconds));
         timingRingEl.style.transform = 'scale(' + (1.28 - progress * 0.28) + ')';
       }
       judgeCommand(liveElapsedSec);
-    } else if (livePhase === 'interval1' || livePhase === 'interval2') {
-      const endSec = livePhase === 'interval1' ? liveTimeline.interval1End : liveTimeline.interval2End;
-      const remain = Math.max(1, Math.ceil(endSec - liveElapsedSec));
+    } else if (livePhase === 'traceIntro' || livePhase === 'chorusIntro') {
+      const remain = Math.max(1, Math.ceil(seg.end - liveElapsedSec));
       if (remain !== lastBannerCount) {
         lastBannerCount = remain;
         if (phaseBannerCountEl) phaseBannerCountEl.textContent = String(remain);
@@ -2395,6 +2679,8 @@ function animate(now) {
       }
     } else if (livePhase === 'trace') {
       updateTrace();
+    } else if (livePhase === 'chorus') {
+      updateChorus(liveElapsedSec);
     }
 
     if (left <= 0) finishGame();
@@ -2410,12 +2696,18 @@ function animate(now) {
   const stage3dActive = mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing';
   document.body.classList.toggle('mode-stage3d', stage3dActive);
   if (window.LiveStage3D) {
+    let stagePhase = livePhase;
+    if (livePhase === 'traceIntro') stagePhase = 'interval1';
+    else if (livePhase === 'chorusIntro') stagePhase = 'interval2';
+    else if (livePhase === 'chorus') stagePhase = 'normal2';
     window.LiveStage3D.update({
       active: stage3dActive,
       dt,
       t,
       beatPhase,
-      phase: livePhase,
+      rawBeatPhase,
+      phase: stagePhase,
+      rawPhase: livePhase,
       mode,
       character: selectedCharacter
     });
@@ -2470,7 +2762,21 @@ function animate(now) {
         goalX = p.x;
         goalY = p.y;
         goalScale = 1.46;
-      } else if (livePhase === 'trace' || livePhase === 'interval1' || livePhase === 'interval2') {
+      } else if (livePhase === 'chorusIntro') {
+        const hopT = liveElapsedSec * 3.8;
+        const nx = 0.5 + Math.sin(hopT * 1.05) * 0.34;
+        const ny = 0.66 - Math.abs(Math.sin(hopT)) * 0.36;
+        const p = normalizedToWorld(nx, ny);
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = 1.24;
+      } else if (livePhase === 'chorus') {
+        const isHoriz = activeChorusState && activeChorusState.direction === 'horizontal';
+        const p = isHoriz ? normalizedToWorld(0.88, 0.80) : normalizedToWorld(0.91, 0.36);
+        goalX = p.x;
+        goalY = p.y;
+        goalScale = 0.74;
+      } else if (livePhase === 'trace' || livePhase === 'traceIntro') {
         const p = normalizedToWorld(0.88, 0.68);
         goalX = p.x;
         goalY = p.y;
@@ -2499,7 +2805,8 @@ function animate(now) {
       }
     }
 
-    const moveLerp = 1 - Math.exp(-dt * (mode === 'playing' ? 5.2 : 4.5));
+    const isChorusIntro = mode === 'playing' && livePhase === 'chorusIntro';
+    const moveLerp = 1 - Math.exp(-dt * (isChorusIntro ? 11.0 : (mode === 'playing' ? 5.2 : 4.5)));
     const prevX = charBaseX;
     charBaseX += (goalX - charBaseX) * moveLerp;
     charBaseY += (goalY - charBaseY) * moveLerp;
@@ -2512,8 +2819,10 @@ function animate(now) {
 
     const isCelebrate = mode === 'result' && resultRevealed;
     const isPreviewDancing = mode === 'songSelect' && previewTargetVol > 0;
-    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? (livePhase === 'outro' ? 1.2 : 1) : (mode === 'confirm' ? 0.72 : (isPreviewDancing ? 0.85 : 0.45)));
-    const celebrateHop = isCelebrate ? Math.pow(Math.abs(Math.sin(t * 5.2)), 1.4) * 0.42 : 0;
+    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? (isChorusIntro ? 1.45 : (livePhase === 'outro' || livePhase === 'chorus' ? 1.2 : 1)) : (mode === 'confirm' ? 0.72 : (isPreviewDancing ? 0.85 : 0.45)));
+    const celebrateHop = isCelebrate
+      ? Math.pow(Math.abs(Math.sin(t * 5.2)), 1.4) * 0.42
+      : (isChorusIntro ? Math.abs(Math.sin(t * 7.6)) * 0.28 : 0);
 
     const danceOffsetX = Math.sin(beatPhase * Math.PI) * 0.12 * danceAmount;
     const danceOffsetY = bounce * 0.22 * danceAmount + jumpBoost * 0.36 + celebrateHop;
@@ -2538,8 +2847,8 @@ function animate(now) {
     const squash = 1 - bounce * 0.07 * Math.min(1.1, danceAmount) + jumpBoost * 0.09;
     maimai.scale.set(activeScale / Math.sqrt(squash), activeScale * squash, activeScale / Math.sqrt(squash));
 
-    const wingSpeed = isCelebrate ? 18 : (mode === 'playing' ? 13 : (isPreviewDancing ? 11 : 7));
-    const wingAmp = isCelebrate ? 0.68 : (mode === 'playing' ? 0.5 : (isPreviewDancing ? 0.4 : 0.25));
+    const wingSpeed = isCelebrate || isChorusIntro ? 18 : (mode === 'playing' ? 13 : (isPreviewDancing ? 11 : 7));
+    const wingAmp = isCelebrate || isChorusIntro ? 0.68 : (mode === 'playing' ? 0.5 : (isPreviewDancing ? 0.4 : 0.25));
     const flap = Math.sin(t * wingSpeed) * wingAmp;
     if (leftWingPivot && rightWingPivot) {
       leftWingPivot.rotation.y = -0.58 + flap * 0.62;
