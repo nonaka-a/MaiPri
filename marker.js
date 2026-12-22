@@ -18,6 +18,10 @@ window.MarkerDetector = (() => {
   let black = null;
   let labels = null;
   const parent = [0];
+  const comps = new Map();
+  const samples = new Float32Array(36);
+  const cells = new Uint8Array(36);
+  const inner = new Uint8Array(16);
 
   function ensureBuffers(width, height) {
     if (bufW === width && bufH === height) return;
@@ -135,7 +139,7 @@ window.MarkerDetector = (() => {
       }
     }
 
-    const comps = new Map();
+    comps.clear();
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
         const lbl = labels[i];
@@ -168,9 +172,6 @@ window.MarkerDetector = (() => {
     const results = [];
     const minArea = totalPixels * 0.00035;
     const maxArea = totalPixels * 0.22;
-    const samples = new Array(36);
-    const cells = new Array(36);
-    const inner = new Array(16);
 
     for (const c of comps.values()) {
       const bw = c.maxX - c.minX + 1;

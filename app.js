@@ -26,7 +26,7 @@ const COMMANDS = [
   { key: 'left',   x: 0.18, y: 0.5,  arrow: '←', test: p => p.x < 0.38 },
   { key: 'right',  x: 0.82, y: 0.5,  arrow: '→', test: p => p.x > 0.62 },
   { key: 'up',     x: 0.5,  y: 0.22, arrow: '↑', test: p => p.y < 0.38 },
-  { key: 'down',   x: 0.5,  y: 0.78, arrow: '↓', test: p => p.y > 0.62 },
+  { key: 'down',   x: 0.5,  y: 0.72, arrow: '↓', test: p => p.y > 0.62 },
   { key: 'center', x: 0.5,  y: 0.5,  arrow: '●', test: p => p.x >= 0.4 && p.x <= 0.6 && p.y >= 0.4 && p.y <= 0.6 }
 ];
 
@@ -329,7 +329,7 @@ camera3d.position.set(0, 0.25, 5.2);
 camera3d.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.setClearColor(0x000000, 0);
@@ -531,8 +531,48 @@ function drawFace() {
   window.MaimaiModel.drawFaceOnCanvas(faceCtx, faceTexture, selectedCharacter, expression, isBlinking);
 }
 
+function disposeMaimaiResources(group, extraTexture = null) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  if (extraTexture) textures.add(extraTexture);
+
+  if (group) {
+    group.traverse(obj => {
+      if (obj.geometry) geometries.add(obj.geometry);
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(mat => {
+          if (!mat) return;
+          materials.add(mat);
+          if (mat.map) textures.add(mat.map);
+        });
+      }
+    });
+  }
+
+  textures.forEach(tex => {
+    if (typeof tex.dispose === 'function') tex.dispose();
+  });
+  materials.forEach(mat => {
+    if (typeof mat.dispose === 'function') mat.dispose();
+  });
+  geometries.forEach(geo => {
+    if (typeof geo.dispose === 'function') geo.dispose();
+  });
+}
+
 function createMaimai() {
-  if (maimai) scene.remove(maimai);
+  if (maimai) {
+    scene.remove(maimai);
+    disposeMaimaiResources(maimai, faceTexture);
+    maimai = null;
+    faceCanvas = null;
+    faceCtx = null;
+    faceTexture = null;
+    leftWingPivot = null;
+    rightWingPivot = null;
+  }
   const built = window.MaimaiModel.build(selectedCharacter, expression, isBlinking);
   maimai = built.group;
   faceCanvas = built.faceCanvas;
@@ -578,7 +618,13 @@ function selectCharacter(id, withAppearSound = true, costumeCard = null) {
     charScale = 1.15;
   }
 
-  createMaimai();
+  if (!maimai || changedChar || changedCostume) {
+    createMaimai();
+  } else {
+    maimai.scale.setScalar(charScale);
+    maimai.position.set(charBaseX, charBaseY, 0);
+    outerRingMat.color.setHex(selectedCharacter.ringColor);
+  }
   characterVisible = true;
   maimai.visible = true;
   groundShadow.visible = true;
@@ -1346,42 +1392,62 @@ let detectGray = null;
 
 function detectMarker(now) {
   if (debugMode || !cameraStream || videoEl.readyState < 2 || !videoEl.videoWidth) return;
-  if (now - lastDetectAt < 16) return;
+  if (now - lastDetectAt < 33) return;
   lastDetectAt = now;
 
   const vw = videoEl.videoWidth;
   const vh = videoEl.videoHeight;
-  const scale = Math.min(1, 640 / vw);
-  const dw = Math.round(vw * scale);
-  const dh = Math.round(vh * scale);
+
+  // object-fit: cover による表示クロップ範囲を再現し、続けて zoom を適用
+  let sx = 0;
+  let sy = 0;
+  let sw = vw;
+  let sh = vh;
+  const wrapRect = cameraWrapEl.getBoundingClientRect();
+  if (wrapRect.width > 0 && wrapRect.height > 0) {
+    const wrapAspect = wrapRect.width / wrapRect.height;
+    const srcAspect = vw / vh;
+    if (srcAspect > wrapAspect) {
+      sw = vh * wrapAspect;
+      sx = (vw - sw) * 0.5;
+    } else if (srcAspect < wrapAspect) {
+      sh = vw / wrapAspect;
+      sy = (vh - sh) * 0.5;
+    }
+  }
+  if (cameraSettings.zoom > 1) {
+    const zsw = sw / cameraSettings.zoom;
+    const zsh = sh / cameraSettings.zoom;
+    sx += (sw - zsw) * 0.5;
+    sy += (sh - zsh) * 0.5;
+    sw = zsw;
+    sh = zsh;
+  }
+
+  const scale = Math.min(1, 640 / sw);
+  const dw = Math.max(1, Math.round(sw * scale));
+  const dh = Math.max(1, Math.round(sh * scale));
   if (detectCanvas.width !== dw || detectCanvas.height !== dh) {
     detectCanvas.width = dw;
     detectCanvas.height = dh;
     detectGray = new Uint8Array(dw * dh);
   }
-  const detectBrightness = Math.max(0.6, Math.min(2.2, cameraSettings.brightness / DEFAULT_CAMERA_SETTINGS.brightness));
-  const useFilter = 'filter' in detectCtx && Math.abs(detectBrightness - 1) > 0.08;
-  if (useFilter) {
-    detectCtx.save();
-    detectCtx.filter = 'brightness(' + detectBrightness + ')';
-  }
-  if (cameraSettings.zoom > 1) {
-    const sw = vw / cameraSettings.zoom;
-    const sh = vh / cameraSettings.zoom;
-    const sx = (vw - sw) * 0.5;
-    const sy = (vh - sh) * 0.5;
-    detectCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
-  } else {
-    detectCtx.drawImage(videoEl, 0, 0, dw, dh);
-  }
-  if (useFilter) {
-    detectCtx.restore();
-  }
+
+  detectCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
   const image = detectCtx.getImageData(0, 0, dw, dh);
   const data = image.data;
   const len = detectGray.length;
-  for (let i = 0, j = 0; i < len; i++, j += 4) {
-    detectGray[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+  const detectBrightness = Math.max(0.6, Math.min(2.2, cameraSettings.brightness / DEFAULT_CAMERA_SETTINGS.brightness));
+  if (Math.abs(detectBrightness - 1) > 0.08) {
+    for (let i = 0, j = 0; i < len; i++, j += 4) {
+      const luma = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+      const v = luma * detectBrightness;
+      detectGray[i] = v > 255 ? 255 : v;
+    }
+  } else {
+    for (let i = 0, j = 0; i < len; i++, j += 4) {
+      detectGray[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+    }
   }
 
   const found = window.MarkerDetector.detect(detectGray, dw, dh, CARD_DATA.MARKER_ENTRIES);
@@ -1628,9 +1694,9 @@ function resampleClosedCheckpoints(guide, count) {
 
 function buildHeartShape() {
   const cx = 80;
-  const cy = 48;
-  const sx = 2.05;
-  const sy = 1.72;
+  const cy = 46;
+  const sx = 1.845;
+  const sy = 1.548;
   const guide = [];
   for (let i = 0; i < 120; i++) {
     const t = (i / 120) * Math.PI * 2;
@@ -1645,9 +1711,9 @@ function buildHeartShape() {
 
 function buildDiamondShape() {
   const cx = 80;
-  const cy = 51;
-  const rx = 38;
-  const ry = 33;
+  const cy = 47;
+  const rx = 30;
+  const ry = 26;
   const verts = [
     { x: cx, y: cy - ry },
     { x: cx + rx, y: cy },
@@ -1670,11 +1736,11 @@ function buildDiamondShape() {
 
 function buildJewelShape() {
   const verts = [
-    { x: 56, y: 29 },  // 左上肩
-    { x: 104, y: 29 }, // 右上肩
-    { x: 120, y: 45 }, // 右端（ガードル）
-    { x: 80, y: 78 },  // 下頂点（キュレット）
-    { x: 40, y: 45 }   // 左端（ガードル）
+    { x: 59, y: 29 },  // 左上肩
+    { x: 101, y: 29 }, // 右上肩
+    { x: 115, y: 43 }, // 右端（ガードル）
+    { x: 80, y: 72 },  // 下頂点（キュレット）
+    { x: 45, y: 43 }   // 左端（ガードル）
   ];
   const checkpoints = resampleClosedCheckpoints(verts, 24);
   return { key: 'jewel', name: 'ダイヤ', icon: '💎', guide: verts, checkpoints };
@@ -1796,21 +1862,27 @@ function updateTrace() {
   if (!fresh || !traceCheckpoints.length) return;
 
   const len = traceCheckpoints.length;
-  const hitRadius = 0.145;
+  const baseHitRadius = 0.062;
+  const skipHitRadius = 0.048;
+  const aspectX = 16 / 9;
   let hit = false;
 
   const checkIndices = [traceProgress];
   if (traceProgress > 0) {
-    for (let offset = 1; offset <= 4; offset++) {
+    for (let offset = 1; offset <= 2; offset++) {
       if (traceProgress + offset < len) {
         checkIndices.push(traceProgress + offset);
       }
     }
   }
 
-  for (const idx of checkIndices) {
+  for (let i = 0; i < checkIndices.length; i++) {
+    const idx = checkIndices[i];
     const cp = traceCheckpoints[idx % len];
-    if (Math.hypot(marker.x - cp.nx, marker.y - cp.ny) <= hitRadius) {
+    const radius = i === 0 ? baseHitRadius : skipHitRadius;
+    const dx = (marker.x - cp.nx) * aspectX;
+    const dy = marker.y - cp.ny;
+    if (Math.hypot(dx, dy) <= radius) {
       traceProgress = idx + 1;
       hit = true;
       break;
@@ -1908,7 +1980,10 @@ function startChorus(eventId) {
   const laneEls = [];
 
   chorusOverlayEl.classList.add(plan.direction);
-  if (chorusBadgeTitleEl) chorusBadgeTitleEl.textContent = plan.label || 'サビ！';
+  if (chorusBadgeTitleEl) {
+    chorusBadgeTitleEl.textContent = '';
+    chorusBadgeTitleEl.classList.add('hidden');
+  }
   if (chorusBadgeSubEl) {
     chorusBadgeSubEl.textContent = plan.direction === 'horizontal'
       ? '横からくるノーツに合わせよう！'
@@ -2622,6 +2697,7 @@ function updateDebugMarker() {
 
 /* ---------------- 描画ループ ---------------- */
 let lastFrameAt = performance.now();
+let lastStage3dActive = null;
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastFrameAt) / 1000);
@@ -2694,7 +2770,10 @@ function animate(now) {
   }
 
   const stage3dActive = mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing';
-  document.body.classList.toggle('mode-stage3d', stage3dActive);
+  if (stage3dActive !== lastStage3dActive) {
+    lastStage3dActive = stage3dActive;
+    document.body.classList.toggle('mode-stage3d', stage3dActive);
+  }
   if (window.LiveStage3D) {
     let stagePhase = livePhase;
     if (livePhase === 'traceIntro') stagePhase = 'interval1';
@@ -2782,7 +2861,7 @@ function animate(now) {
         goalY = p.y;
         goalScale = 0.88;
       } else {
-        const spot = chooseCharacterSpot(true);
+        const spot = STAGE_SPOTS[currentSpotIndex] || STAGE_SPOTS[0];
         const p = normalizedToWorld(spot.x, spot.y);
         goalX = p.x;
         goalY = p.y;

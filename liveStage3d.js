@@ -695,7 +695,7 @@ window.LiveStage3D = (() => {
       camera.lookAt(0, 0.85, -1.6);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25));
       renderer.setSize(innerWidth, innerHeight);
       renderer.outputEncoding = THREE.sRGBEncoding;
       container.innerHTML = '';
