@@ -108,11 +108,17 @@ window.MaimaiModel = (() => {
   function attachOutfitParts(group, card) {
     const outfitKey = card && card.outfitKey ? card.outfitKey : 'default';
     if (outfitKey === 'default') return;
-    // 今後、outfitKey ごとにリボン・ティアラ・ドレスパーツ等をここに追加する
+    if (window.MaimaiOutfits) {
+      window.MaimaiOutfits.attach(group, card, {
+        bodyRadius: 0.6,
+        outlineColor: card.outline
+      });
+    }
   }
 
   function build(card, expr = 'normal', blinking = false) {
     const group = new THREE.Group();
+    const bodyRadius = 0.6;
 
     const fCanvas = document.createElement('canvas');
     fCanvas.width = 1024;
@@ -123,24 +129,45 @@ window.MaimaiModel = (() => {
     drawFaceOnCanvas(fCtx, fTexture, card, expr, blinking);
 
     const body = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 36, 36),
+      new THREE.SphereGeometry(bodyRadius, 36, 36),
       new THREE.MeshBasicMaterial({ map: fTexture })
     );
     body.rotation.y = -Math.PI / 2;
     group.add(body);
 
     const outline = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6 * 1.075, 32, 32),
+      new THREE.SphereGeometry(bodyRadius * 1.075, 32, 32),
       new THREE.MeshBasicMaterial({ color: card.outline, side: THREE.BackSide })
     );
     group.add(outline);
 
-    const wingGeo = createWingGeometry();
-    const wingMat = new THREE.MeshToonMaterial({ color: 0xf4f9ff });
-    const wingOutlineMat = new THREE.MeshBasicMaterial({ color: 0x465275, side: THREE.BackSide });
+    const wingStyle = window.MaimaiOutfits ? window.MaimaiOutfits.getWingStyle(card) : null;
+    const wingGeo = (wingStyle && typeof wingStyle.createGeometry === 'function')
+      ? wingStyle.createGeometry(card)
+      : createWingGeometry();
+    const wingColor = (wingStyle && wingStyle.color !== undefined) ? wingStyle.color : 0xf4f9ff;
+    const wingOutlineColor = (wingStyle && wingStyle.outlineColor !== undefined) ? wingStyle.outlineColor : 0x465275;
+    const wingMat = new THREE.MeshToonMaterial({ color: wingColor });
+    const wingOutlineMat = new THREE.MeshBasicMaterial({ color: wingOutlineColor, side: THREE.BackSide });
+
+    let wsx = 1;
+    let wsy = 1;
+    let wsz = 1;
+    if (wingStyle && wingStyle.scale !== undefined) {
+      if (typeof wingStyle.scale === 'number') {
+        wsx = wingStyle.scale;
+        wsy = wingStyle.scale;
+        wsz = wingStyle.scale;
+      } else if (typeof wingStyle.scale === 'object') {
+        wsx = wingStyle.scale.x !== undefined ? wingStyle.scale.x : 1;
+        wsy = wingStyle.scale.y !== undefined ? wingStyle.scale.y : 1;
+        wsz = wingStyle.scale.z !== undefined ? wingStyle.scale.z : 1;
+      }
+    }
 
     const lWing = new THREE.Group();
     lWing.position.set(-0.14, 0.12, -0.52);
+    lWing.scale.set(wsx, wsy, wsz);
     lWing.add(new THREE.Mesh(wingGeo, wingMat));
     const leftOut = new THREE.Mesh(wingGeo, wingOutlineMat);
     leftOut.scale.set(1.08, 1.08, 1.28);
@@ -149,7 +176,7 @@ window.MaimaiModel = (() => {
 
     const rWing = new THREE.Group();
     rWing.position.set(0.14, 0.12, -0.52);
-    rWing.scale.x = -1;
+    rWing.scale.set(-wsx, wsy, wsz);
     rWing.add(new THREE.Mesh(wingGeo, wingMat));
     const rightOut = new THREE.Mesh(wingGeo, wingOutlineMat);
     rightOut.scale.set(1.08, 1.08, 1.28);

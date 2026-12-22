@@ -131,7 +131,23 @@ window.CardData = (() => {
   //   cardDark: '#8a1450',
   //   ringColor: 0xff80c2
   // }
-  const COSTUME_CARDS = [];
+  const COSTUME_CARDS = [
+    {
+      id: 10,
+      cardNo: 'CS-001',
+      type: 'costume',
+      costumeName: 'マイマイスマイル',
+      rarity: 1,
+      kirakiraPower: 600,
+      outfitKey: 'maimaiSmile',
+      markerCode: ['1110', '1001', '0110', '0000'],
+      cardAccent: '#f2c200',
+      cardAccent2: '#42a5ff',
+      cardLight: '#fffbe6',
+      cardDark: '#1b538a',
+      ringColor: 0xffe04a
+    }
+  ];
 
   function toMarkerBits(rows) {
     if (Array.isArray(rows) && rows.length === 16 && typeof rows[0] === 'number') {
@@ -164,6 +180,7 @@ window.CardData = (() => {
     return {
       id: card.id,
       cardId: card.id,
+      cardNo: card.cardNo || 'MP-' + String(card.id + 1).padStart(3, '0'),
       type: 'character',
       characterId: base.id,
       name: base.name,
@@ -192,6 +209,7 @@ window.CardData = (() => {
     return {
       id: card.id,
       cardId: card.id,
+      cardNo: card.cardNo || 'CS-' + String(card.id).padStart(3, '0'),
       type: 'costume',
       characterId: null,
       name: costumeName,
@@ -267,6 +285,100 @@ window.CardData = (() => {
     };
   }
 
+  const MARKER_ROT_INDICES = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [12, 8, 4, 0, 13, 9, 5, 1, 14, 10, 6, 2, 15, 11, 7, 3],
+    [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+    [3, 7, 11, 15, 2, 6, 10, 14, 1, 5, 9, 13, 0, 4, 8, 12]
+  ];
+
+  function calcHammingDistanceRotated(codeA, codeB, rotIndex) {
+    const map = MARKER_ROT_INDICES[rotIndex];
+    let dist = 0;
+    for (let i = 0; i < 16; i++) {
+      if (codeA[i] !== codeB[map[i]]) dist++;
+    }
+    return dist;
+  }
+
+  function checkMarkerConflicts() {
+    const conflicts = [];
+    const warnings = [];
+    let minPairDistance = Infinity;
+
+    for (let i = 0; i < CATALOG.length; i++) {
+      const a = CATALOG[i];
+      if (!a.markerCode || a.markerCode.length !== 16) {
+        conflicts.push({
+          type: 'invalid',
+          idA: a.id,
+          nameA: a.displayName,
+          distance: 0
+        });
+        continue;
+      }
+
+      // 同一カードの非0回転チェック
+      for (let r = 1; r < 4; r++) {
+        const dSelf = calcHammingDistanceRotated(a.markerCode, a.markerCode, r);
+        if (dSelf <= 2) {
+          warnings.push({
+            type: 'selfRotation',
+            idA: a.id,
+            nameA: a.displayName,
+            rotation: r * 90,
+            distance: dSelf
+          });
+        }
+      }
+
+      for (let j = i + 1; j < CATALOG.length; j++) {
+        const b = CATALOG[j];
+        if (!b.markerCode || b.markerCode.length !== 16) continue;
+        let bestDist = 16;
+        let bestRot = 0;
+        for (let r = 0; r < 4; r++) {
+          const d = calcHammingDistanceRotated(a.markerCode, b.markerCode, r);
+          if (d < bestDist) {
+            bestDist = d;
+            bestRot = r * 90;
+          }
+        }
+        if (bestDist < minPairDistance) {
+          minPairDistance = bestDist;
+        }
+        if (bestDist <= 2) {
+          conflicts.push({
+            type: 'pair',
+            idA: a.id,
+            nameA: a.displayName,
+            idB: b.id,
+            nameB: b.displayName,
+            rotation: bestRot,
+            distance: bestDist
+          });
+        } else if (bestDist <= 4) {
+          warnings.push({
+            type: 'pairClose',
+            idA: a.id,
+            nameA: a.displayName,
+            idB: b.id,
+            nameB: b.displayName,
+            rotation: bestRot,
+            distance: bestDist
+          });
+        }
+      }
+    }
+
+    return {
+      ok: conflicts.length === 0,
+      minPairDistance: Number.isFinite(minPairDistance) ? minPairDistance : null,
+      conflicts,
+      warnings
+    };
+  }
+
   return {
     POWER_BASE,
     BASE_CHARACTERS,
@@ -282,6 +394,7 @@ window.CardData = (() => {
     getMarkerCodeById,
     getScoreMultiplier,
     calcScoreWithPower,
-    buildEquipped
+    buildEquipped,
+    checkMarkerConflicts
   };
 })();

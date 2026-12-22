@@ -12,6 +12,101 @@ window.CardView = (() => {
   let devPreviewScene = null;
   let devPreviewCamera = null;
   let devCatalogEntries = [];
+  let devPreviewCharId = null;
+
+  function disposeGroupResources(group) {
+    if (!group) return;
+    const geometries = new Set();
+    const materials = new Set();
+    const textures = new Set();
+    group.traverse(obj => {
+      if (obj.geometry) geometries.add(obj.geometry);
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(mat => {
+          if (!mat) return;
+          materials.add(mat);
+          if (mat.map) textures.add(mat.map);
+        });
+      }
+    });
+    textures.forEach(tex => {
+      if (typeof tex.dispose === 'function') tex.dispose();
+    });
+    materials.forEach(mat => {
+      if (typeof mat.dispose === 'function') mat.dispose();
+    });
+    geometries.forEach(geo => {
+      if (typeof geo.dispose === 'function') geo.dispose();
+    });
+  }
+
+  function getPreviewBaseCharacter() {
+    if (devPreviewCharId !== null) {
+      const found = window.CardData.getCardById(devPreviewCharId);
+      if (found && found.type === 'character') return found;
+    }
+    return window.CardData.getDefaultCharacterCard();
+  }
+
+  function renderMarkerCheckStatus() {
+    const el = document.getElementById('devMarkerCheck');
+    if (!el || typeof window.CardData.checkMarkerConflicts !== 'function') return;
+    const res = window.CardData.checkMarkerConflicts();
+    el.classList.remove('ok', 'warn', 'error');
+
+    const lines = [];
+    if (!res.ok) {
+      el.classList.add('error');
+      lines.push('マーカー衝突あり（誤認識の恐れ）：' + res.conflicts.length + '件');
+      res.conflicts.forEach(c => {
+        if (c.type === 'invalid') {
+          lines.push('・ID ' + c.idA + '（' + c.nameA + '）: 16bitコード不正');
+        } else {
+          lines.push('・ID ' + c.idA + '（' + c.nameA + '） ↔ ID ' + c.idB + '（' + c.nameB + '）: 距離 ' + c.distance + '（回転 ' + c.rotation + '°）');
+        }
+      });
+    } else if (res.warnings.length > 0) {
+      el.classList.add('warn');
+      lines.push('マーカー注意（距離が近い組み合わせあり / 最小ペア距離: ' + res.minPairDistance + '）：');
+      res.warnings.forEach(w => {
+        if (w.type === 'selfRotation') {
+          lines.push('・ID ' + w.idA + '（' + w.nameA + '）: 自己回転 ' + w.rotation + '° で距離 ' + w.distance);
+        } else {
+          lines.push('・ID ' + w.idA + '（' + w.nameA + '） ↔ ID ' + w.idB + '（' + w.nameB + '）: 距離 ' + w.distance + '（回転 ' + w.rotation + '°）');
+        }
+      });
+    } else {
+      el.classList.add('ok');
+      const minText = res.minPairDistance !== null ? res.minPairDistance : '-';
+      lines.push('マーカー検査 OK（衝突・警告なし / 最小ハミング距離: ' + minText + '）');
+    }
+    el.innerHTML = lines.map(text => '<div>' + text + '</div>').join('');
+  }
+
+  function rebuildCostumePreviews(charId) {
+    devPreviewCharId = charId;
+    const baseChar = getPreviewBaseCharacter();
+    for (let i = 0; i < devCatalogEntries.length; i++) {
+      const entry = devCatalogEntries[i];
+      if (entry.card.type !== 'costume') continue;
+      if (entry.previewBaseEl) {
+        entry.previewBaseEl.textContent = baseChar.name + ' で試着';
+      }
+      if (!devPreviewScene || !window.MaimaiModel) continue;
+      if (entry.group) {
+        devPreviewScene.remove(entry.group);
+        disposeGroupResources(entry.group);
+      }
+      const equipped = window.CardData.buildEquipped(baseChar, entry.card);
+      const built = window.MaimaiModel.build(equipped, 'happy', false);
+      built.group.visible = false;
+      devPreviewScene.add(built.group);
+      entry.group = built.group;
+      entry.leftWingPivot = built.leftWingPivot;
+      entry.rightWingPivot = built.rightWingPivot;
+    }
+  }
 
   function drawMarkerCanvas(canvas, cardId) {
     if (!canvas) return;
@@ -35,14 +130,15 @@ window.CardView = (() => {
     const isCostume = c.type === 'costume';
     const card = document.createElement('div');
     card.className = 'printCard' + (isCostume ? ' isCostumeCard' : '');
+    card.dataset.outfit = c.outfitKey || 'default';
     card.style.setProperty('--card-accent', c.cardAccent);
     card.style.setProperty('--card-accent2', c.cardAccent2);
     card.style.setProperty('--card-light', c.cardLight);
     card.style.setProperty('--card-dark', c.cardDark);
     const idAttr = markerCanvasId ? ' id="' + markerCanvasId + '"' : '';
-    const cardNo = isCostume
+    const cardNo = c.cardNo || (isCostume
       ? 'CS-' + String(c.id).padStart(3, '0')
-      : 'MP-' + String(c.id + 1).padStart(3, '0');
+      : 'MP-' + String(c.id + 1).padStart(3, '0'));
     const starsText = '★'.repeat(Math.max(1, Math.min(5, c.rarity || 1)));
     const pillLabel = isCostume ? 'タイプ' : 'なまえ';
     const pillValue = isCostume ? 'いしょうカード' : c.name;
@@ -130,10 +226,100 @@ window.CardView = (() => {
     }
   }
 
+  let devCardZoomEventsBound = false;
+
+  function isDevCardZoomOpen() {
+    const modal = document.getElementById('devCardZoomModal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function closeDevCardZoom() {
+    const modal = document.getElementById('devCardZoomModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function bindDevCardZoomEvents() {
+    if (devCardZoomEventsBound) return;
+    const modal = document.getElementById('devCardZoomModal');
+    const closeBtn = document.getElementById('devCardZoomCloseBtn');
+    if (!modal) return;
+    devCardZoomEventsBound = true;
+    modal.addEventListener('click', e => {
+      if (e.target === modal) closeDevCardZoom();
+    });
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => closeDevCardZoom());
+    }
+  }
+
+  function openDevCardZoom(c) {
+    if (!c) return;
+    bindDevCardZoomEvents();
+    const modal = document.getElementById('devCardZoomModal');
+    const slot = document.getElementById('devCardZoomSlot');
+    const meta = document.getElementById('devCardZoomMeta');
+    if (!modal || !slot) return;
+    slot.innerHTML = '';
+    const cardEl = createCardElement(c);
+    slot.appendChild(cardEl);
+    const markerCanvas = cardEl.querySelector('canvas');
+    if (markerCanvas) drawMarkerCanvas(markerCanvas, c.id);
+    if (meta) {
+      const noText = c.cardNo ? c.cardNo + ' / ' : '';
+      const stars = '★'.repeat(Math.max(1, Math.min(5, c.rarity || 1)));
+      meta.textContent = noText + c.displayName + '  ' + stars + '  ' + c.kirakiraPower + ' KP';
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function attachModelDragControls(canvas, entry) {
+    if (!canvas || !entry) return;
+    let activePointerId = null;
+
+    function endDrag(e) {
+      if (activePointerId !== null && e && e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      entry.isDragging = false;
+      canvas.classList.remove('dragging');
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      activePointerId = e.pointerId;
+      entry.isDragging = true;
+      entry.autoSpin = false;
+      entry.dragStartX = e.clientX;
+      entry.dragStartY = e.clientY;
+      entry.startYaw = entry.userYaw;
+      entry.startPitch = entry.userPitch;
+      canvas.classList.add('dragging');
+      if (typeof canvas.setPointerCapture === 'function') {
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      e.preventDefault();
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!entry.isDragging || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - entry.dragStartX;
+      const dy = e.clientY - entry.dragStartY;
+      entry.userYaw = entry.startYaw + dx * 0.014;
+      entry.userPitch = Math.max(-0.9, Math.min(0.9, entry.startPitch + dy * 0.012));
+    });
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    canvas.addEventListener('dblclick', () => {
+      entry.userYaw = 0;
+      entry.userPitch = 0;
+      entry.autoSpin = true;
+    });
+  }
+
   function createDevCardRow(c, has3d) {
     const isCostume = c.type === 'costume';
     const previewTarget = isCostume
-      ? window.CardData.buildEquipped(window.CardData.getDefaultCharacterCard(), c)
+      ? window.CardData.buildEquipped(getPreviewBaseCharacter(), c)
       : c;
 
     const item = document.createElement('article');
@@ -145,6 +331,7 @@ window.CardView = (() => {
     previewCanvas.className = 'devModelCanvas';
     previewCanvas.width = DEV_PREVIEW_SIZE;
     previewCanvas.height = DEV_PREVIEW_SIZE;
+    previewCanvas.title = 'ドラッグで回転 / ダブルクリックで自動回転';
     modelWrap.appendChild(previewCanvas);
     const modelLabel = document.createElement('span');
     modelLabel.className = 'devModelOutfit';
@@ -153,6 +340,8 @@ window.CardView = (() => {
 
     const cardWrap = document.createElement('div');
     cardWrap.className = 'devCardPreviewWrap';
+    cardWrap.title = 'クリックでカードを拡大表示';
+    cardWrap.addEventListener('click', () => openDevCardZoom(c));
     const cardScaler = document.createElement('div');
     cardScaler.className = 'devCardScaler';
     const cardEl = createCardElement(c);
@@ -164,7 +353,7 @@ window.CardView = (() => {
     const mult = window.CardData.getScoreMultiplier(c.kirakiraPower).toFixed(2);
     const typeLabel = isCostume ? '衣装カード' : 'キャラカード';
     const subRowHtml = isCostume
-      ? '<div><dt>プレビュー素体</dt><dd>' + previewTarget.name + ' で試着</dd></div>'
+      ? '<div><dt>プレビュー素体</dt><dd class="devPreviewBaseName">' + previewTarget.name + ' で試着</dd></div>'
       : '<div><dt>キャラ素体</dt><dd>' + c.name + ' (charId: ' + c.characterId + ')</dd></div>';
     const bodySwatchHtml = isCostume
       ? ''
@@ -192,6 +381,8 @@ window.CardView = (() => {
         '</dd></div>' +
       '</dl>';
 
+    const previewBaseEl = isCostume ? infoWrap.querySelector('.devPreviewBaseName') : null;
+
     item.appendChild(modelWrap);
     item.appendChild(cardWrap);
     item.appendChild(infoWrap);
@@ -200,14 +391,25 @@ window.CardView = (() => {
       const built = window.MaimaiModel.build(previewTarget, 'happy', false);
       built.group.visible = false;
       devPreviewScene.add(built.group);
-      devCatalogEntries.push({
+      const entry = {
         card: c,
         canvas: previewCanvas,
         ctx: previewCanvas.getContext('2d'),
+        previewBaseEl,
         group: built.group,
         leftWingPivot: built.leftWingPivot,
-        rightWingPivot: built.rightWingPivot
-      });
+        rightWingPivot: built.rightWingPivot,
+        autoSpin: true,
+        isDragging: false,
+        userYaw: 0,
+        userPitch: 0,
+        dragStartX: 0,
+        dragStartY: 0,
+        startYaw: 0,
+        startPitch: 0
+      };
+      attachModelDragControls(previewCanvas, entry);
+      devCatalogEntries.push(entry);
     }
 
     return item;
@@ -216,15 +418,41 @@ window.CardView = (() => {
   function buildDevCatalog() {
     const grid = document.getElementById('devCatalogGrid');
     const countEl = document.getElementById('devCatalogCount');
-    if (!grid || grid.dataset.built) return;
+    const selectEl = document.getElementById('devPreviewCharSelect');
+    bindDevCardZoomEvents();
+    if (!grid || grid.dataset.built) {
+      renderMarkerCheckStatus();
+      return;
+    }
     grid.dataset.built = '1';
     devCatalogEntries = [];
 
     const charCards = window.CardData.getCharacterCards();
     const costumeCards = window.CardData.getCostumeCards();
+    if (devPreviewCharId === null && charCards.length > 0) {
+      devPreviewCharId = charCards[0].id;
+    }
+    if (selectEl && !selectEl.dataset.built) {
+      selectEl.dataset.built = '1';
+      selectEl.innerHTML = '';
+      charCards.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        selectEl.appendChild(opt);
+      });
+      if (devPreviewCharId !== null) {
+        selectEl.value = String(devPreviewCharId);
+      }
+      selectEl.addEventListener('change', () => {
+        rebuildCostumePreviews(Number(selectEl.value));
+      });
+    }
+
     if (countEl) {
       countEl.textContent = 'キャラ ' + charCards.length + '件 / 衣装 ' + costumeCards.length + '件';
     }
+    renderMarkerCheckStatus();
 
     const has3d = ensureDevPreviewRenderer();
 
@@ -255,9 +483,17 @@ window.CardView = (() => {
       const entry = devCatalogEntries[i];
       const g = entry.group;
       g.visible = true;
-      g.rotation.y = Math.sin(t * 0.9 + i * 0.65) * 0.52 + (t * 0.35);
-      g.rotation.z = Math.sin(t * 1.4 + i) * 0.05;
-      g.position.y = Math.sin(t * 2.1 + i * 0.8) * 0.08;
+      if (entry.autoSpin && !entry.isDragging) {
+        g.rotation.x = 0;
+        g.rotation.y = Math.sin(t * 0.9 + i * 0.65) * 0.52 + (t * 0.35);
+        g.rotation.z = Math.sin(t * 1.4 + i) * 0.05;
+        g.position.y = Math.sin(t * 2.1 + i * 0.8) * 0.08;
+      } else {
+        g.rotation.x = entry.userPitch;
+        g.rotation.y = entry.userYaw;
+        g.rotation.z = 0;
+        g.position.y = 0;
+      }
       const flap = Math.sin(t * 7.5 + i) * 0.35;
       if (entry.leftWingPivot && entry.rightWingPivot) {
         entry.leftWingPivot.rotation.y = -0.58 + flap * 0.62;
@@ -276,6 +512,9 @@ window.CardView = (() => {
     buildPrintCards,
     printCards,
     buildDevCatalog,
-    renderDevCatalogPreviews
+    renderDevCatalogPreviews,
+    openDevCardZoom,
+    closeDevCardZoom,
+    isDevCardZoomOpen
   };
 })();

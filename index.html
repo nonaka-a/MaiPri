@@ -206,6 +206,7 @@
     <span class="panelRibbon confirmRibbon">✦ MEMBER READY ✦</span>
     <div class="confirmMetaBadges">
       <span id="confirmCostumeBadge" class="confirmCostumeBadge">いしょう：ノーマル</span>
+      <span id="confirmRarityBadge" class="confirmRarityBadge" aria-label="スター">★</span>
       <span id="confirmPowerBadge" class="confirmPowerBadge">500 KP</span>
     </div>
   </div>
@@ -259,11 +260,24 @@
       <h2 class="devCatalogTitle">キャラモデル・カード・キラキラパワー一覧</h2>
     </div>
     <div class="devCatalogActions">
+      <label class="devPreviewCharLabel" for="devPreviewCharSelect">試着キャラ:</label>
+      <select id="devPreviewCharSelect" class="devPreviewCharSelect" aria-label="衣装プレビュー用の試着キャラを選択"></select>
       <span id="devCatalogCount" class="devCatalogCount">0件</span>
       <button id="devCatalogCloseBtn" type="button" class="ghost devCatalogCloseBtn">× とじる</button>
     </div>
   </div>
+  <div id="devMarkerCheck" class="devMarkerCheck" aria-live="polite"></div>
   <div id="devCatalogGrid" class="devCatalogGrid"></div>
+
+  <div id="devCardZoomModal" class="devCardZoomModal hidden" role="dialog" aria-modal="true" aria-label="カード拡大表示">
+    <div class="devCardZoomInner">
+      <div class="devCardZoomFrame">
+        <div id="devCardZoomSlot" class="devCardZoomSlot"></div>
+      </div>
+      <div id="devCardZoomMeta" class="devCardZoomMeta"></div>
+      <button id="devCardZoomCloseBtn" type="button" class="ghost devCardZoomCloseBtn">× とじる</button>
+    </div>
+  </div>
 </section>
 
 <div id="printSheet"></div>
@@ -273,6 +287,7 @@
 <script src="cards.js?v=2"></script>
 <script src="songs.js?v=1"></script>
 <script src="marker.js?v=1"></script>
+<script src="outfits.js?v=1"></script>
 <script src="maimaiModel.js?v=1"></script>
 <script src="cardView.js?v=1"></script>
 <script src="sound.js?v=4"></script>

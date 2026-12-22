@@ -1106,12 +1106,14 @@ const charConfirmOverlayEl = $('charConfirmOverlay');
 const confirmCharGapEl = $('confirmCharGap');
 const confirmCharNameEl = $('confirmCharName');
 const confirmCostumeBadgeEl = $('confirmCostumeBadge');
+const confirmRarityBadgeEl = $('confirmRarityBadge');
 const confirmPowerBadgeEl = $('confirmPowerBadge');
 const confirmBackBtnEl = $('confirmBackBtn');
 let confirmEnteredAt = 0;
 
 function updateConfirmOverlayUI() {
   if (charConfirmOverlayEl) {
+    charConfirmOverlayEl.dataset.outfit = selectedCharacter.outfitKey || 'default';
     charConfirmOverlayEl.style.setProperty('--char-accent', selectedCharacter.cardAccent);
     charConfirmOverlayEl.style.setProperty('--char-accent2', selectedCharacter.cardAccent2);
     charConfirmOverlayEl.style.setProperty('--char-light', selectedCharacter.cardLight);
@@ -1122,6 +1124,9 @@ function updateConfirmOverlayUI() {
   }
   if (confirmCostumeBadgeEl) {
     confirmCostumeBadgeEl.textContent = 'いしょう：' + (selectedCharacter.costumeName || 'ノーマル');
+  }
+  if (confirmRarityBadgeEl) {
+    confirmRarityBadgeEl.textContent = '★'.repeat(Math.max(1, Math.min(5, selectedCharacter.rarity || 1)));
   }
   if (confirmPowerBadgeEl) {
     confirmPowerBadgeEl.textContent = selectedCharacter.kirakiraPower + ' KP';
@@ -2651,6 +2656,10 @@ addEventListener('keydown', e => {
   }
   if (mode === 'devCatalog' && !e.repeat && e.key === 'Escape') {
     e.preventDefault();
+    if (window.CardView && typeof window.CardView.isDevCardZoomOpen === 'function' && window.CardView.isDevCardZoomOpen()) {
+      window.CardView.closeDevCardZoom();
+      return;
+    }
     closeDevCatalog();
     return;
   }

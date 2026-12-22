@@ -1613,13 +1613,65 @@ button.ghost:active {
   display: block;
 }
 
+/* 衣装カード：マイマイスマイル（黄色×青の2色パキッと配色） */
+.printCard[data-outfit="maimaiSmile"] {
+  --card-accent: #ffe033;
+  --card-accent2: #1b82ff;
+  --card-light: #fffbe6;
+  --card-dark: #0f4280;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 0.45mm, transparent 0.55mm) 0 0 / 3.4mm 3.4mm,
+    linear-gradient(155deg, #ffe033 0% 50%, #1b82ff 50% 100%);
+}
+
+.printCard[data-outfit="maimaiSmile"] .printCardInner {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.2) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.2) 0 0.3mm,
+      transparent 0.3mm 3.8mm
+    ),
+    #1b82ff;
+}
+
+.printCard[data-outfit="maimaiSmile"] .cardHeader {
+  background: #ffe033;
+}
+
+.printCard[data-outfit="maimaiSmile"] .drawArea {
+  box-shadow:
+    inset 0 0 0 0.55mm #ffe033,
+    0 0.6mm 0 rgba(15, 66, 128, 0.25);
+}
+
+.printCard[data-outfit="maimaiSmile"] .cardNamePill {
+  background: #ffe033;
+}
+
+.printCard[data-outfit="maimaiSmile"] .cardLogoBadge {
+  background: #0f4280;
+}
+
+.printCard[data-outfit="maimaiSmile"] .markerBox {
+  box-shadow:
+    0 0 0 0.45mm #ffe033,
+    0 0.6mm 0 #0f4280;
+}
+
 @media print {
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  body {
+  html, body {
     background: #fff !important;
+    background-image: none !important;
+    height: auto !important;
     overflow: visible !important;
   }
   .ambientDecor, #resultBackdrop, #stage, #confettiCanvas, .hud, #instruction, #feedback, #status, #quitBtn, #cameraWrap, #targetGuide, .panel, .resultScreen, #countdown {
@@ -2023,6 +2075,7 @@ body.mode-confirm .stageVignette {
 }
 
 .confirmCostumeBadge,
+.confirmRarityBadge,
 .confirmPowerBadge {
   padding: 4px 14px;
   border-radius: 999px;
@@ -2036,6 +2089,20 @@ body.mode-confirm .stageVignette {
   background: linear-gradient(90deg, var(--char-accent) 0%, var(--char-accent2) 100%);
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.charConfirmOverlay[data-outfit="maimaiSmile"] .confirmCostumeBadge {
+  background: #1b82ff;
+  border-color: #fff;
+  box-shadow: 0 0 0 2.5px #ffe033, 0 6px 14px rgba(15, 66, 128, 0.35);
+  color: #fff;
+}
+
+.confirmRarityBadge {
+  background: linear-gradient(180deg, #7e4bd8 0%, #52299e 100%);
+  color: #ffe866;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px rgba(45, 16, 82, 0.8), 0 0 8px rgba(255, 224, 96, 0.65);
 }
 
 .confirmPowerBadge {
@@ -2756,8 +2823,60 @@ body.mode-dev-catalog #status {
 
 .devCatalogActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.devPreviewCharLabel {
+  font-size: 12px;
+  font-weight: 900;
+  color: #e6d5f4;
+}
+
+.devPreviewCharSelect {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.devPreviewCharSelect option {
+  color: #432450;
+  background: #fff;
+}
+
+.devMarkerCheck {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.devMarkerCheck.ok {
+  border-color: rgba(110, 240, 178, 0.55);
+  background: rgba(34, 139, 94, 0.24);
+  color: #c8ffe3;
+}
+
+.devMarkerCheck.warn {
+  border-color: rgba(255, 212, 82, 0.72);
+  background: rgba(186, 128, 12, 0.26);
+  color: #fff2b2;
+}
+
+.devMarkerCheck.error {
+  border-color: rgba(255, 100, 132, 0.85);
+  background: rgba(180, 28, 58, 0.34);
+  color: #ffd6de;
 }
 
 .devCatalogCount {
@@ -2804,6 +2923,14 @@ button.devCatalogCloseBtn {
   border-radius: 14px;
   background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 100%);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.devModelCanvas.dragging {
+  cursor: grabbing;
+  border-color: rgba(255, 212, 82, 0.85);
 }
 
 .devModelOutfit {
@@ -2822,6 +2949,70 @@ button.devCatalogCloseBtn {
   border-radius: 0;
   background: #fff;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.devCardPreviewWrap:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px #ffd452, 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.devCardZoomModal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 10, 32, 0.84);
+  backdrop-filter: blur(6px);
+}
+
+.devCardZoomInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.devCardZoomFrame {
+  position: relative;
+  width: calc(63mm * 1.65);
+  height: calc(88mm * 1.65);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  background: #fff;
+  overflow: hidden;
+}
+
+.devCardZoomSlot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(1.65);
+  transform-origin: top left;
+}
+
+.devCardZoomMeta {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  text-align: center;
+}
+
+button.devCardZoomCloseBtn {
+  padding: 8px 22px;
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .devCardZoomFrame {
+    width: calc(63mm * 1.15);
+    height: calc(88mm * 1.15);
+  }
+  .devCardZoomSlot {
+    transform: scale(1.15);
+  }
 }
 
 .devCardScaler {
