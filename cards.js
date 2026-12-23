@@ -171,11 +171,11 @@ window.CardData = (() => {
       kirakiraPower: 800,
       outfitKey: 'starCool',
       markerCode: ['0110', '0111', '1001', '0000'],
-      cardAccent: '#1e5ce6',
-      cardAccent2: '#ff4fa3',
-      cardLight: '#f0f5ff',
-      cardDark: '#0f2460',
-      ringColor: 0x3a82ff
+      cardAccent: '#2cb8ff',
+      cardAccent2: '#ff5cb0',
+      cardLight: '#eefaff',
+      cardDark: '#164b9a',
+      ringColor: 0x52c8ff
     }
   ];
 
