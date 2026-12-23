@@ -65,7 +65,10 @@
 <div id="liveStageBg" class="liveStageBg" aria-hidden="true"></div>
 
 <div id="cameraWrap" class="flip-x">
-  <video id="cameraVideo" autoplay playsinline muted></video>
+  <div id="cameraMaskLayer" class="cameraMaskLayer">
+    <video id="cameraVideo" autoplay playsinline muted></video>
+  </div>
+  <div id="cameraMaskRing" class="cameraMaskRing" aria-hidden="true"></div>
   <canvas id="cameraOverlay" width="640" height="360"></canvas>
   <div class="stageVignette" aria-hidden="true"></div>
   <div class="stageCorner tl" aria-hidden="true">✦</div>

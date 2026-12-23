@@ -61,6 +61,8 @@ const resultRankEl = $('resultRank');
 const resultStageGapEl = $('resultStageGap');
 const resultTextEl = $('resultText');
 const cameraWrapEl = $('cameraWrap');
+const cameraMaskLayerEl = $('cameraMaskLayer');
+const cameraMaskRingEl = $('cameraMaskRing');
 const videoEl = $('cameraVideo');
 const overlayEl = $('cameraOverlay');
 const overlayCtx = overlayEl.getContext('2d');
@@ -1541,6 +1543,75 @@ function detectMarker(now) {
 
   const chosen = found.find(m => mode === 'playing' && m.id === selectedCharacterCard.id) || found[0];
   updateMarkerPose(chosen);
+}
+
+let lastMaskKey = '';
+
+function updateCameraMask(stage3dActive, now) {
+  if (!cameraMaskLayerEl || !cameraMaskRingEl) return;
+
+  if (!stage3dActive) {
+    if (lastMaskKey !== 'off') {
+      lastMaskKey = 'off';
+      cameraMaskLayerEl.classList.remove('mask-active', 'mask-lost', 'mask-hidden');
+      cameraMaskLayerEl.style.webkitMaskImage = '';
+      cameraMaskLayerEl.style.maskImage = '';
+      cameraMaskRingEl.classList.remove('show');
+    }
+    return;
+  }
+
+  if (mode === 'intro' || mode === 'countdown') {
+    if (lastMaskKey !== 'hidden') {
+      lastMaskKey = 'hidden';
+      cameraMaskLayerEl.classList.remove('mask-active', 'mask-lost');
+      cameraMaskLayerEl.classList.add('mask-hidden');
+      cameraMaskLayerEl.style.webkitMaskImage = '';
+      cameraMaskLayerEl.style.maskImage = '';
+      cameraMaskRingEl.classList.remove('show');
+    }
+    return;
+  }
+
+  const markerFresh = debugMode || (now - marker.lastSeenAt < CONFIG.markerLostGraceMs);
+  if (!markerFresh) {
+    if (lastMaskKey !== 'lost') {
+      lastMaskKey = 'lost';
+      cameraMaskLayerEl.classList.remove('mask-active', 'mask-hidden');
+      cameraMaskLayerEl.classList.add('mask-lost');
+      cameraMaskLayerEl.style.webkitMaskImage = '';
+      cameraMaskLayerEl.style.maskImage = '';
+      cameraMaskRingEl.classList.remove('show');
+    }
+    return;
+  }
+
+  const rect = cameraWrapEl.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+  if (w <= 0 || h <= 0) return;
+
+  const px = Math.round(marker.x * w);
+  const py = Math.round(marker.y * h);
+  const outerR = Math.round(Math.min(w, h) * 0.245);
+  const innerR = Math.round(outerR * 0.68);
+  const ringSize = Math.round(outerR * 1.84);
+  const key = 'active:' + px + ':' + py + ':' + outerR;
+
+  if (key === lastMaskKey) return;
+  lastMaskKey = key;
+
+  const grad = 'radial-gradient(circle at ' + px + 'px ' + py + 'px, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ' + innerR + 'px, rgba(0,0,0,0) ' + outerR + 'px)';
+  cameraMaskLayerEl.classList.remove('mask-lost', 'mask-hidden');
+  cameraMaskLayerEl.classList.add('mask-active');
+  cameraMaskLayerEl.style.webkitMaskImage = grad;
+  cameraMaskLayerEl.style.maskImage = grad;
+
+  cameraMaskRingEl.style.left = px + 'px';
+  cameraMaskRingEl.style.top = py + 'px';
+  cameraMaskRingEl.style.width = ringSize + 'px';
+  cameraMaskRingEl.style.height = ringSize + 'px';
+  cameraMaskRingEl.classList.add('show');
 }
 
 function drawCameraOverlay() {
@@ -3035,6 +3106,7 @@ function animate(now) {
     lastStage3dActive = stage3dActive;
     document.body.classList.toggle('mode-stage3d', stage3dActive);
   }
+  updateCameraMask(stage3dActive, now);
   if (window.LiveStage3D) {
     let stagePhase = livePhase;
     if (livePhase === 'traceIntro') stagePhase = 'interval1';
