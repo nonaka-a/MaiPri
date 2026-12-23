@@ -3234,3 +3234,102 @@ button.devCardZoomCloseBtn {
     width: 100%;
   }
 }
+
+/* ---------------- 曲開始前 ホワイトアウト & 曲紹介 ---------------- */
+body.mode-intro .hud {
+  opacity: 0;
+}
+
+body.mode-intro #status {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.introWhiteout {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease-out;
+}
+
+.introWhiteout.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.introWhiteout.clearing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease-in-out;
+}
+
+.introSongTitle {
+  position: fixed;
+  left: 50%;
+  top: 66%;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(820px, calc(100vw - 40px));
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + 14px));
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.introSongTitle.show {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.introSongTitleLabel {
+  display: inline-block;
+  padding: 3px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(90deg, rgba(255, 92, 168, 0.88) 0%, rgba(155, 114, 255, 0.88) 100%);
+  color: #fff9cc;
+  font-size: clamp(11px, 1.3vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  box-shadow: 0 4px 14px rgba(110, 42, 140, 0.28);
+}
+
+.introSongTitleText {
+  font-size: clamp(30px, 5vw, 54px);
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  -webkit-text-stroke: 8px #d62f84;
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(0 4px 0 rgba(138, 16, 84, 0.65))
+    drop-shadow(0 0 22px rgba(255, 232, 140, 0.95));
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.introSongTitleLine {
+  display: block;
+  width: min(460px, 76vw);
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.98) 20%, #ffe680 50%, rgba(255, 255, 255, 0.98) 80%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 12px rgba(255, 212, 82, 0.9);
+}
+
+@media (max-width: 760px) {
+  .introSongTitle {
+    top: 68%;
+  }
+  .introSongTitleText {
+    -webkit-text-stroke: 6px #d62f84;
+  }
+}

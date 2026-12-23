@@ -31,7 +31,7 @@ window.MaimaiModel = (() => {
       ctx.lineCap = 'round';
       [-1, 1].forEach(side => {
         ctx.beginPath();
-        ctx.arc(cx + side * eyeOffsetX, eyeY + 6, 17, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.arc(cx + side * eyeOffsetX, eyeY - 6, 17, Math.PI * 0.1, Math.PI * 0.9);
         ctx.stroke();
       });
     } else {

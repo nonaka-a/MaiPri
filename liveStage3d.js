@@ -768,7 +768,34 @@ window.LiveStage3D = (() => {
     { px: 3.6,  py: 3.6,  pz: 7.8, lx: -0.2, ly: 0.5,  lz: -1.8, fov: 48, dx: -0.48, dy: -0.28, dz: 0.0 }
   ];
 
-  function applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase }) {
+  const COUNTDOWN_STAGE_CUTS = [
+    // 3: 左斜め下からのローアングル
+    {
+      from: { x: -5.2, y: -0.1, z: 6.2 },
+      to:   { x: -4.2, y:  0.2, z: 5.7 },
+      look: { x: 0.0,  y:  1.1, z: -1.6 },
+      fov: 48,
+      roll: -0.04
+    },
+    // 2: 右斜め上からのハイアングル（アーチに干渉しない前方寄り）
+    {
+      from: { x: 5.0, y: 3.8, z: 3.4 },
+      to:   { x: 4.1, y: 3.3, z: 2.8 },
+      look: { x: 0.0, y: 0.7, z: -1.6 },
+      fov: 50,
+      roll: 0.04
+    },
+    // 1: 正面からのドリーイン
+    {
+      from: { x: 0.35, y: 0.85, z: 6.8 },
+      to:   { x: 0.0,  y: 1.15, z: 5.3 },
+      look: { x: 0.0,  y: 1.25, z: -2.2 },
+      fov: 44,
+      roll: 0
+    }
+  ];
+
+  function applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase, introProgress = 0, countdownStep = 0, countdownStepProgress = 0 }) {
     let px = Math.sin(t * 0.28) * (mode === 'confirm' ? 0.35 : 0.55);
     let py = 1.35 + Math.sin(t * 0.42) * 0.14;
     let pz = 9.2;
@@ -778,7 +805,29 @@ window.LiveStage3D = (() => {
     let fov = 46;
     let roll = 0;
 
-    if (mode === 'playing') {
+    if (mode === 'intro') {
+      const p = Math.max(0, Math.min(1, introProgress));
+      const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
+      px = 0;
+      py = 1.35 + (1.15 - 1.35) * ease;
+      pz = 10.6 + (6.2 - 10.6) * ease;
+      lx = 0;
+      ly = 0.95 + (1.1 - 0.95) * ease;
+      lz = -2.0;
+      fov = 46 + (42 - 46) * ease;
+    } else if (mode === 'countdown') {
+      const cut = COUNTDOWN_STAGE_CUTS[countdownStep % COUNTDOWN_STAGE_CUTS.length];
+      const p = Math.max(0, Math.min(1, countdownStepProgress));
+      const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
+      px = cut.from.x + (cut.to.x - cut.from.x) * ease;
+      py = cut.from.y + (cut.to.y - cut.from.y) * ease;
+      pz = cut.from.z + (cut.to.z - cut.from.z) * ease;
+      lx = cut.look.x;
+      ly = cut.look.y;
+      lz = cut.look.z;
+      fov = cut.fov;
+      roll = cut.roll;
+    } else if (mode === 'playing') {
       const barBeat = Math.max(0, Number.isFinite(rawBeatPhase) ? rawBeatPhase : 0);
       const measureIdx = Math.floor(barBeat / 8); // 2小節（8拍）ごとに切り替え
       const measureProg = (barBeat % 8) / 8; // 0 -> 1
@@ -879,7 +928,7 @@ window.LiveStage3D = (() => {
     }
   }
 
-  function update({ active = false, dt = 0.016, t = 0, beatPhase = 0, rawBeatPhase = null, phase = '', rawPhase = '', mode = '', character = null } = {}) {
+  function update({ active = false, dt = 0.016, t = 0, beatPhase = 0, rawBeatPhase = null, phase = '', rawPhase = '', mode = '', character = null, introProgress = 0, countdownStep = 0, countdownStepProgress = 0 } = {}) {
     if (failed) return;
     if (active && !initialized) {
       if (!init()) return;
@@ -908,9 +957,9 @@ window.LiveStage3D = (() => {
     const beatPulse = Math.pow(Math.abs(Math.sin(Math.PI * beatPhase)), 2.2);
     burstEnergy = Math.max(0, burstEnergy - dt * 1.65);
 
-    const speedMul = (phase === 'normal2' || phase === 'interval2') ? 1.38 : (mode === 'confirm' ? 0.78 : 1.0);
+    const speedMul = (phase === 'normal2' || phase === 'interval2') ? 1.38 : (mode === 'intro' ? 0.55 : (mode === 'confirm' ? 0.78 : 1.0));
 
-    applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase });
+    applyStageCamera({ t, beatPulse, mode, rawPhase, rawBeatPhase, introProgress, countdownStep, countdownStepProgress });
 
     // 空シェーダー更新
     if (skyUniforms) {

@@ -78,12 +78,16 @@ const songConfirmTitleEl = $('songConfirmTitle');
 const songPlayBtnEl = $('songPlayBtn');
 const songCancelBtnEl = $('songCancelBtn');
 
+const introWhiteoutEl = $('introWhiteout');
+const introSongTitleEl = $('introSongTitle');
+const introSongTitleTextEl = $('introSongTitleText');
+
 const devCatalogOverlayEl = $('devCatalogOverlay');
 const devCatalogGridEl = $('devCatalogGrid');
 const devCatalogCountEl = $('devCatalogCount');
 const devCatalogCloseBtnEl = $('devCatalogCloseBtn');
 
-let mode = 'idle'; // idle | scanning | confirm | songSelect | countdown | playing | result | setup | devCatalog
+let mode = 'idle'; // idle | scanning | confirm | songSelect | intro | countdown | playing | result | setup | devCatalog
 let debugMode = false;
 let cameraStream = null;
 let selectedCharacterCard = CARD_DATA.getDefaultCharacterCard();
@@ -851,9 +855,8 @@ function startSelectedSong() {
   sfx.playButton();
   selectedSong = pendingSong;
   stopPreviewFade(false);
-  hideSongSelectOverlay();
   prepareBgmForSong(selectedSong);
-  startCountdown(selectedCharacter.id);
+  startSongIntro(selectedCharacter.id, selectedSong);
 }
 
 /* ---------------- カメラとマーカー認識 ----------------
@@ -1545,7 +1548,7 @@ function drawCameraOverlay() {
   const h = overlayEl.height;
   overlayCtx.clearRect(0, 0, w, h);
 
-  if (mode === 'result' || mode === 'confirm' || mode === 'songSelect' || mode === 'devCatalog') return;
+  if (mode === 'result' || mode === 'confirm' || mode === 'songSelect' || mode === 'intro' || mode === 'devCatalog') return;
 
   const fresh = performance.now() - marker.lastSeenAt < CONFIG.markerLostGraceMs;
   marker.visible = debugMode || fresh;
@@ -2217,27 +2220,256 @@ function updateHud(secondsLeft) {
   timeCardEl.classList.toggle('urgent', mode === 'playing' && ceilLeft <= 10);
 }
 
+const INTRO_WHITEOUT_IN_MS = 280;
+const INTRO_WHITEOUT_HOLD_MS = 1000;
+const INTRO_ZOOM_MS = 4000;
+const INTRO_TITLE_SHOW_DELAY_MS = 550;
+const INTRO_OPEN_EYE_MS = 450;
+
+const KANSEI_AUDIO_SRC = 'sounds/kansei.mp3';
+const KANSEI_TARGET_VOLUME = 0.85;
+const kanseiAudio = new Audio(KANSEI_AUDIO_SRC);
+kanseiAudio.preload = 'auto';
+kanseiAudio.loop = false;
+kanseiAudio.volume = 0;
+let kanseiTargetVol = 0;
+let kanseiCurrentVol = 0;
+
+function startKanseiAudio() {
+  kanseiCurrentVol = KANSEI_TARGET_VOLUME;
+  kanseiTargetVol = KANSEI_TARGET_VOLUME;
+  kanseiAudio.pause();
+  try {
+    kanseiAudio.currentTime = 0;
+  } catch (e) {}
+  kanseiAudio.volume = KANSEI_TARGET_VOLUME;
+  kanseiAudio.play().catch(err => {
+    console.warn('歓声SEの再生に失敗', err);
+  });
+}
+
+function stopKanseiAudio(smooth = true) {
+  kanseiTargetVol = 0;
+  if (!smooth) {
+    kanseiCurrentVol = 0;
+    kanseiAudio.volume = 0;
+    kanseiAudio.pause();
+    try {
+      kanseiAudio.currentTime = 0;
+    } catch (e) {}
+  }
+}
+
+function updateKanseiFade(dt) {
+  if (kanseiTargetVol === 0 && kanseiAudio.paused) {
+    if (kanseiCurrentVol !== 0) {
+      kanseiCurrentVol = 0;
+      kanseiAudio.volume = 0;
+    }
+    return;
+  }
+  if (kanseiCurrentVol > kanseiTargetVol) {
+    kanseiCurrentVol = Math.max(kanseiTargetVol, kanseiCurrentVol - dt * 2.2);
+    kanseiAudio.volume = Math.max(0, Math.min(1, kanseiCurrentVol));
+  }
+  if (kanseiTargetVol === 0 && kanseiCurrentVol <= 0.001) {
+    stopKanseiAudio(false);
+  }
+}
+
+const COUNTDOWN_STEP_MS = 650;
+const COUNTDOWN_CAMERA_CUTS = [
+  // 3: 左斜め下からのローアングル（横顔・羽・衣装の下側）
+  {
+    from: { x: -3.1, y: -0.55, z: 3.8 },
+    to:   { x: -2.4, y: -0.32, z: 3.3 },
+    lookY: 0.06,
+    fov: 42
+  },
+  // 2: 右斜め後ろ上からのハイアングル（羽・背中・衣装の後ろ姿）
+  {
+    from: { x: 3.2, y: 1.85, z: -2.1 },
+    to:   { x: 2.5, y: 1.50, z: -2.6 },
+    lookY: 0.02,
+    fov: 44
+  },
+  // 1: 正面やや下からのクローズアップ・ドリーイン
+  {
+    from: { x: 0.35, y: -0.20, z: 4.6 },
+    to:   { x: 0.0,  y:  0.10, z: 3.7 },
+    lookY: 0.04,
+    fov: 42
+  }
+];
+let introStage = ''; // '' | 'whiteout' | 'zoom' | 'openEye'
+let introZoomStartedAt = 0;
+let countdownStep = 0;
+let countdownStepStartedAt = 0;
+let countdownCameraActive = false;
+
+function waitMs(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function resetCamera3d() {
+  camera3d.position.set(0, 0.25, 5.2);
+  if (camera3d.fov !== 42) {
+    camera3d.fov = 42;
+    camera3d.updateProjectionMatrix();
+  }
+  camera3d.lookAt(0, 0, 0);
+}
+
+function applyIntroCamera3d(progress) {
+  const p = Math.max(0, Math.min(1, progress));
+  const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
+  const cx = 0;
+  const cy = 0.28 + (0.08 - 0.28) * ease;
+  const cz = 6.2 + (3.15 - 6.2) * ease;
+  const fov = 44 + (40 - 44) * ease;
+  camera3d.position.set(cx, cy, cz);
+  if (Math.abs(camera3d.fov - fov) > 0.05) {
+    camera3d.fov = fov;
+    camera3d.updateProjectionMatrix();
+  }
+  camera3d.lookAt(charBaseX, charBaseY + 0.02, 0);
+}
+
+function applyCountdownCamera3d(step, progress) {
+  const cut = COUNTDOWN_CAMERA_CUTS[step % COUNTDOWN_CAMERA_CUTS.length];
+  const p = Math.max(0, Math.min(1, progress));
+  const ease = 0.5 - 0.5 * Math.cos(p * Math.PI);
+  const cx = cut.from.x + (cut.to.x - cut.from.x) * ease;
+  const cy = cut.from.y + (cut.to.y - cut.from.y) * ease;
+  const cz = cut.from.z + (cut.to.z - cut.from.z) * ease;
+  camera3d.position.set(cx, cy, cz);
+  if (Math.abs(camera3d.fov - cut.fov) > 0.05) {
+    camera3d.fov = cut.fov;
+    camera3d.updateProjectionMatrix();
+  }
+  camera3d.lookAt(charBaseX, charBaseY + cut.lookY, 0);
+}
+
+function hideIntroSongTitle() {
+  if (!introSongTitleEl) return;
+  introSongTitleEl.classList.remove('show');
+  introSongTitleEl.classList.add('hidden');
+}
+
+async function startSongIntro(characterId, song) {
+  if (mode === 'intro' || mode === 'countdown' || mode === 'playing') return;
+  stopKanseiAudio(false);
+  mode = 'intro';
+  introStage = 'whiteout';
+  introZoomStartedAt = 0;
+  document.body.classList.remove('mode-result', 'mode-setup');
+  document.body.classList.add('mode-intro');
+  hideTargetGuide();
+  hideIntroSongTitle();
+
+  if (introWhiteoutEl) {
+    introWhiteoutEl.classList.remove('clearing');
+    void introWhiteoutEl.offsetWidth;
+    introWhiteoutEl.classList.add('active');
+  }
+
+  await waitMs(INTRO_WHITEOUT_IN_MS);
+
+  // 真っ白になったタイミングで画面を切り替え、まいまいを中央で目を閉じて待機させる
+  hideSongSelectOverlay();
+  hideConfirmOverlay();
+  clearConfetti();
+  selectCharacter(characterId, false, selectedCostumeCard);
+  charBaseX = 0;
+  charBaseY = -0.05;
+  charScale = 1.32;
+  appearProgress = 1;
+  jumpBoost = 0;
+  sparkleBurst = 0;
+  expression = 'normal';
+  isBlinking = true;
+  blinkTimer = 99;
+  drawFace();
+
+  if (introSongTitleTextEl) {
+    introSongTitleTextEl.textContent = song ? song.title : '';
+  }
+
+  await waitMs(INTRO_WHITEOUT_HOLD_MS);
+
+  // 白が明けて4秒かけてゆっくりズームイン（歓声再生開始）
+  introStage = 'zoom';
+  introZoomStartedAt = performance.now();
+  startKanseiAudio();
+  if (introWhiteoutEl) {
+    introWhiteoutEl.classList.remove('active');
+    introWhiteoutEl.classList.add('clearing');
+  }
+
+  await waitMs(INTRO_TITLE_SHOW_DELAY_MS);
+  if (introSongTitleEl && mode === 'intro') {
+    introSongTitleEl.classList.remove('hidden');
+    void introSongTitleEl.offsetWidth;
+    introSongTitleEl.classList.add('show');
+  }
+
+  await waitMs(Math.max(0, INTRO_ZOOM_MS - INTRO_TITLE_SHOW_DELAY_MS));
+
+  // ズーム完了：曲タイトルを消し、目を開け、歓声をフェードアウトしてからカウントダウンへ
+  hideIntroSongTitle();
+  stopKanseiAudio(true);
+  if (introWhiteoutEl) {
+    introWhiteoutEl.classList.remove('active', 'clearing');
+  }
+  introStage = 'openEye';
+  isBlinking = false;
+  blinkTimer = 2.4;
+  expression = 'happy';
+  drawFace();
+  jumpBoost = 0.35;
+  sparkleBurst = 0.72;
+  if (window.LiveStage3D) window.LiveStage3D.triggerBurst(0.7);
+
+  await waitMs(INTRO_OPEN_EYE_MS);
+  stopKanseiAudio(false);
+  introStage = '';
+  document.body.classList.remove('mode-intro');
+  startCountdown(characterId);
+}
+
 async function startCountdown(characterId) {
   if (mode === 'countdown' || mode === 'playing') return;
   stopPreviewFade(false);
+  stopKanseiAudio(false);
   hideConfirmOverlay();
   hideSongSelectOverlay();
-  document.body.classList.remove('mode-result');
+  hideIntroSongTitle();
+  document.body.classList.remove('mode-result', 'mode-intro');
   clearConfetti();
   selectCharacter(characterId, !characterVisible, selectedCostumeCard);
   mode = 'countdown';
+  charBaseX = 0;
+  charBaseY = -0.08;
+  charScale = 1.38;
+  countdownStep = 0;
+  countdownStepStartedAt = performance.now();
   resetScore();
+  isBlinking = false;
+  blinkTimer = 2.4;
   expression = 'happy';
   drawFace();
   hideTargetGuide();
   setStatus('カードを持ったまま待ってね。曲が始まったら、光るカード枠へカードを動かしてください。');
 
   const cd = $('countdown');
+  const counts = ['3', '2', '1'];
   cd.classList.remove('hidden');
-  for (const n of ['3', '2', '1']) {
-    cd.textContent = n;
+  for (let i = 0; i < counts.length; i++) {
+    countdownStep = i;
+    countdownStepStartedAt = performance.now();
+    cd.textContent = counts[i];
     sfx.playCountdown();
-    await new Promise(r => setTimeout(r, 650));
+    await waitMs(COUNTDOWN_STEP_MS);
   }
   cd.classList.add('hidden');
   startPlaying();
@@ -2713,6 +2945,7 @@ function animate(now) {
   lastFrameAt = now;
 
   updatePreviewFade(dt);
+  updateKanseiFade(dt);
   detectMarker(now);
   if (mode === 'scanning' && marker.candidateId !== null &&
       performance.now() - marker.lastSeenAt >= CONFIG.markerLostGraceMs) {
@@ -2778,7 +3011,26 @@ function animate(now) {
     }
   }
 
-  const stage3dActive = mode === 'confirm' || mode === 'songSelect' || mode === 'countdown' || mode === 'playing';
+  const introProgress = mode === 'intro'
+    ? (introStage === 'openEye'
+      ? 1
+      : (introStage === 'zoom' && introZoomStartedAt > 0
+        ? Math.min(1, Math.max(0, (now - introZoomStartedAt) / INTRO_ZOOM_MS))
+        : 0))
+    : 0;
+
+  const countdownStepProgress = mode === 'countdown'
+    ? Math.min(1, Math.max(0, (now - countdownStepStartedAt) / COUNTDOWN_STEP_MS))
+    : 0;
+
+  if (mode === 'intro' || mode === 'countdown') {
+    countdownCameraActive = true;
+  } else if (countdownCameraActive) {
+    resetCamera3d();
+    countdownCameraActive = false;
+  }
+
+  const stage3dActive = mode === 'confirm' || mode === 'songSelect' || mode === 'intro' || mode === 'countdown' || mode === 'playing';
   if (stage3dActive !== lastStage3dActive) {
     lastStage3dActive = stage3dActive;
     document.body.classList.toggle('mode-stage3d', stage3dActive);
@@ -2797,16 +3049,22 @@ function animate(now) {
       phase: stagePhase,
       rawPhase: livePhase,
       mode,
-      character: selectedCharacter
+      character: selectedCharacter,
+      introProgress,
+      countdownStep,
+      countdownStepProgress
     });
   }
 
   if (maimai && characterVisible) {
-    blinkTimer -= dt;
-    if (blinkTimer <= 0) {
-      isBlinking = !isBlinking;
-      blinkTimer = isBlinking ? 0.11 : 2.2 + Math.random() * 2.5;
-      drawFace();
+    const isIntroFocusing = mode === 'intro' && introStage !== 'openEye';
+    if (!isIntroFocusing) {
+      blinkTimer -= dt;
+      if (blinkTimer <= 0) {
+        isBlinking = !isBlinking;
+        blinkTimer = isBlinking ? 0.11 : 2.2 + Math.random() * 2.5;
+        drawFace();
+      }
     }
 
     appearProgress = Math.min(1, appearProgress + dt * 3.2);
@@ -2819,11 +3077,19 @@ function animate(now) {
     let goalY = -0.18;
     let goalScale = 1.42;
 
-    if (mode === 'scanning' || mode === 'countdown') {
+    if (mode === 'scanning') {
       const p = normalizedToWorld(0.80, 0.54);
       goalX = p.x;
       goalY = p.y;
       goalScale = 1.15;
+    } else if (mode === 'intro') {
+      goalX = 0;
+      goalY = -0.05;
+      goalScale = 1.32;
+    } else if (mode === 'countdown') {
+      goalX = 0;
+      goalY = -0.08;
+      goalScale = 1.38;
     } else if (mode === 'confirm') {
       const gapRect = confirmCharGapEl ? confirmCharGapEl.getBoundingClientRect() : null;
       if (gapRect && gapRect.width > 0 && gapRect.height > 0) {
@@ -2901,23 +3167,26 @@ function animate(now) {
     charScale += (goalScale - charScale) * moveLerp;
     charVelX = Math.max(-4, Math.min(4, (charBaseX - prevX) / Math.max(0.001, dt)));
 
-    const bounce = Math.abs(Math.sin(Math.PI * beatPhase));
+    const bounce = isIntroFocusing ? 0 : Math.abs(Math.sin(Math.PI * beatPhase));
     jumpBoost = Math.max(0, jumpBoost - dt * (mode === 'result' ? 1.8 : 2.4));
     sparkleBurst = Math.max(0, sparkleBurst - dt * (mode === 'result' ? 1.15 : 1.9));
 
     const isCelebrate = mode === 'result' && resultRevealed;
     const isPreviewDancing = mode === 'songSelect' && previewTargetVol > 0;
-    const danceAmount = isCelebrate ? 1.35 : (mode === 'playing' ? (isChorusIntro ? 1.45 : (livePhase === 'outro' || livePhase === 'chorus' ? 1.2 : 1)) : (mode === 'confirm' ? 0.72 : (isPreviewDancing ? 0.85 : 0.45)));
+    const danceAmount = isIntroFocusing
+      ? 0
+      : (isCelebrate ? 1.35 : (mode === 'playing' ? (isChorusIntro ? 1.45 : (livePhase === 'outro' || livePhase === 'chorus' ? 1.2 : 1)) : (mode === 'confirm' ? 0.72 : (isPreviewDancing ? 0.85 : 0.45))));
     const celebrateHop = isCelebrate
       ? Math.pow(Math.abs(Math.sin(t * 5.2)), 1.4) * 0.42
       : (isChorusIntro ? Math.abs(Math.sin(t * 7.6)) * 0.28 : 0);
 
+    const introBreath = isIntroFocusing ? Math.sin(t * 2.1) * 0.045 : 0;
     const danceOffsetX = Math.sin(beatPhase * Math.PI) * 0.12 * danceAmount;
-    const danceOffsetY = bounce * 0.22 * danceAmount + jumpBoost * 0.36 + celebrateHop;
+    const danceOffsetY = bounce * 0.22 * danceAmount + jumpBoost * 0.36 + celebrateHop + introBreath;
     maimai.position.x = charBaseX + danceOffsetX;
     maimai.position.y = charBaseY + danceOffsetY;
-    maimai.rotation.z = Math.sin(beatPhase * Math.PI * 2) * 0.1 * danceAmount - charVelX * 0.055;
-    maimai.rotation.y = Math.sin(beatPhase * Math.PI) * 0.24 * danceAmount + charVelX * 0.08;
+    maimai.rotation.z = isIntroFocusing ? 0 : (Math.sin(beatPhase * Math.PI * 2) * 0.1 * danceAmount - charVelX * 0.055);
+    maimai.rotation.y = isIntroFocusing ? 0 : (Math.sin(beatPhase * Math.PI) * 0.24 * danceAmount + charVelX * 0.08);
 
     const beatInBar = Math.floor(beatPhase) % 8;
     if (mode === 'playing' && beatInBar === 7) {
@@ -2932,11 +3201,13 @@ function animate(now) {
     }
 
     const activeScale = charScale * appearScale;
-    const squash = 1 - bounce * 0.07 * Math.min(1.1, danceAmount) + jumpBoost * 0.09;
+    const squash = isIntroFocusing
+      ? 1 + Math.sin(t * 2.1) * 0.02
+      : 1 - bounce * 0.07 * Math.min(1.1, danceAmount) + jumpBoost * 0.09;
     maimai.scale.set(activeScale / Math.sqrt(squash), activeScale * squash, activeScale / Math.sqrt(squash));
 
-    const wingSpeed = isCelebrate || isChorusIntro ? 18 : (mode === 'playing' ? 13 : (isPreviewDancing ? 11 : 7));
-    const wingAmp = isCelebrate || isChorusIntro ? 0.68 : (mode === 'playing' ? 0.5 : (isPreviewDancing ? 0.4 : 0.25));
+    const wingSpeed = isIntroFocusing ? 2.4 : (isCelebrate || isChorusIntro ? 18 : (mode === 'playing' ? 13 : (isPreviewDancing ? 11 : 7)));
+    const wingAmp = isIntroFocusing ? 0.12 : (isCelebrate || isChorusIntro ? 0.68 : (mode === 'playing' ? 0.5 : (isPreviewDancing ? 0.4 : 0.25)));
     const flap = Math.sin(t * wingSpeed) * wingAmp;
     if (leftWingPivot && rightWingPivot) {
       leftWingPivot.rotation.y = -0.58 + flap * 0.62;
@@ -2963,7 +3234,7 @@ function animate(now) {
     const posAttr = sparkleGeo.attributes.position;
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const m = sparkleMeta[i];
-      const ang = m.angle + t * m.speed * (isCelebrate ? 1.85 : (mode === 'playing' ? 1.25 : 0.65));
+      const ang = m.angle + t * m.speed * (isCelebrate ? 1.85 : (mode === 'playing' ? 1.25 : (isIntroFocusing ? 0.42 : 0.65)));
       const rad = m.radius + Math.sin(t * 1.8 + m.phase) * 0.16 + sparkleBurst * 0.55 + (isCelebrate ? 0.2 : 0);
       const py = m.height + Math.sin(t * 2.1 + m.phase) * 0.22 + sparkleBurst * 0.35;
       posAttr.setXYZ(i, Math.cos(ang) * rad, py, Math.sin(ang) * rad * 0.65);
@@ -2971,6 +3242,12 @@ function animate(now) {
     posAttr.needsUpdate = true;
     sparkleMat.size = (isCelebrate ? 0.44 : 0.30) + Math.sin(t * 5) * 0.03 + sparkleBurst * 0.22;
     sparkleMat.opacity = isCelebrate ? 1 : (mode === 'playing' ? 0.94 : 0.75);
+  }
+
+  if (mode === 'intro') {
+    applyIntroCamera3d(introProgress);
+  } else if (mode === 'countdown') {
+    applyCountdownCamera3d(countdownStep, countdownStepProgress);
   }
 
   renderer.render(scene, camera3d);
