@@ -161,6 +161,21 @@ window.CardData = (() => {
       cardLight: '#eef9ff',
       cardDark: '#12508a',
       ringColor: 0x6cd2ff
+    },
+    {
+      id: 12,
+      cardNo: 'CS-003',
+      type: 'costume',
+      costumeName: 'スタークール',
+      rarity: 2,
+      kirakiraPower: 800,
+      outfitKey: 'starCool',
+      markerCode: ['0110', '0111', '1001', '0000'],
+      cardAccent: '#1e5ce6',
+      cardAccent2: '#ff4fa3',
+      cardLight: '#f0f5ff',
+      cardDark: '#0f2460',
+      ringColor: 0x3a82ff
     }
   ];
 

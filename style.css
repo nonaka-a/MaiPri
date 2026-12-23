@@ -1727,6 +1727,103 @@ button.ghost:active {
   color: #fff;
 }
 
+/* 衣装カード：スタークール（★2 青×ピンク＋ゴールドの華やか仕様） */
+.printCard[data-outfit="starCool"] {
+  --card-accent: #1e5ce6;
+  --card-accent2: #ff4fa3;
+  --card-light: #f0f5ff;
+  --card-dark: #0f2460;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 245, 168, 0.85) 0%, rgba(255, 245, 168, 0) 24%),
+    radial-gradient(circle at 86% 84%, rgba(255, 150, 210, 0.72) 0%, rgba(255, 150, 210, 0) 30%),
+    radial-gradient(circle, rgba(255, 242, 166, 0.78) 0.42mm, transparent 0.56mm) 0 0 / 3.2mm 3.2mm,
+    linear-gradient(145deg, #ffe066 0%, #ff4fa3 26%, #1e5ce6 68%, #ffe066 100%);
+  box-shadow:
+    inset 0 0 0 0.65mm #ffe875,
+    inset 0 0 0 1.15mm rgba(255, 255, 255, 0.95);
+}
+
+.printCard[data-outfit="starCool"] .printCardInner {
+  border: 0.55mm solid #fff4b8;
+  background:
+    radial-gradient(circle at 22% 16%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 24%),
+    radial-gradient(circle at 82% 76%, rgba(255, 122, 194, 0.48) 0%, rgba(255, 122, 194, 0) 34%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 232, 128, 0.22) 0 0.35mm,
+      transparent 0.35mm 3.4mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.22) 0 0.35mm,
+      transparent 0.35mm 3.4mm
+    ),
+    linear-gradient(155deg, #1b4fd6 0%, #6d3cd9 52%, #e63b96 100%);
+  box-shadow: inset 0 0 4mm rgba(255, 230, 118, 0.38);
+}
+
+.printCard[data-outfit="starCool"] .cardRarity {
+  border-color: #fff6b8;
+  background: linear-gradient(90deg, #ff4fa3 0%, #8b4dff 100%);
+  color: #fff07a;
+  box-shadow: 0 0 0 0.25mm rgba(255, 224, 96, 0.85);
+}
+
+.printCard[data-outfit="starCool"] .cardHeader {
+  border: 0.5mm solid #fff6c2;
+  background: linear-gradient(90deg, #1e5ce6 0%, #7d40db 48%, #ff4fa3 100%);
+  box-shadow:
+    inset 0 0.55mm 0 rgba(255, 255, 255, 0.72),
+    0 0 0 0.28mm #ffd952,
+    0 0.6mm 0 #0f2460;
+}
+
+.printCard[data-outfit="starCool"] .cardHeaderStar {
+  color: #ffe859;
+  font-size: 7.8pt;
+}
+
+.printCard[data-outfit="starCool"] .drawArea {
+  border: 0.6mm solid #fff6c9;
+  box-shadow:
+    inset 0 0 0 0.55mm #ff4fa3,
+    inset 0 0 0 1.05mm #ffd952,
+    0 0.65mm 0 rgba(15, 36, 96, 0.32);
+}
+
+.printCard[data-outfit="starCool"] .cardNamePill {
+  border-color: #fff4bc;
+  background: linear-gradient(180deg, #ff63b0 0%, #1e5ce6 100%);
+}
+
+.printCard[data-outfit="starCool"] .cardPowerPill {
+  border-color: #fff6c2;
+  background: linear-gradient(180deg, #fff08c 0%, #ff9d1c 100%);
+}
+
+.printCard[data-outfit="starCool"] .cardLogoBadge {
+  border-color: #fff2a8;
+  background: linear-gradient(90deg, #0f2460 0%, #ff4fa3 100%);
+}
+
+.printCard[data-outfit="starCool"] .markerBox {
+  border-color: #fff4bc;
+  box-shadow:
+    0 0 0 0.45mm #ff4fa3,
+    0 0 0 0.8mm #ffd952,
+    0 0.65mm 0 #0f2460;
+}
+
+.charConfirmOverlay[data-outfit="starCool"] .confirmCostumeBadge {
+  background: linear-gradient(90deg, #1e5ce6 0%, #7d40db 50%, #ff4fa3 100%);
+  border-color: #fff6c2;
+  box-shadow:
+    0 0 0 2.5px #ffd452,
+    0 0 14px rgba(255, 79, 163, 0.48),
+    0 6px 14px rgba(15, 36, 96, 0.38);
+  color: #fff;
+}
+
 @media print {
   * {
     -webkit-print-color-adjust: exact !important;
