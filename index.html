@@ -289,6 +289,28 @@
   </div>
 </section>
 
+<section id="printSelectModal" class="printSelectModal hidden" role="dialog" aria-modal="true" aria-labelledby="printSelectTitle">
+  <div class="printSelectCard">
+    <div class="printSelectHeader">
+      <span class="panelRibbon printSelectRibbon">♥ PRINT CARDS ♥</span>
+      <h2 id="printSelectTitle" class="printSelectTitle">印刷するカードをえらんでね</h2>
+      <p class="printSelectNote">チェックを入れたカードだけ印刷・PDF表示されます。</p>
+    </div>
+    <div class="printSelectToolbar">
+      <div class="printSelectQuickBtns">
+        <button id="printSelectAllBtn" type="button" class="ghost printMiniBtn">すべて選択</button>
+        <button id="printSelectNoneBtn" type="button" class="ghost printMiniBtn">すべて解除</button>
+      </div>
+      <span id="printSelectCount" class="printSelectCount">0枚 選択中</span>
+    </div>
+    <div id="printSelectList" class="printSelectList"></div>
+    <div class="buttons printSelectActions">
+      <button id="printSelectedRunBtn" type="button">♥ 選択したカードを印刷 / PDF</button>
+      <button id="printSelectCloseBtn" type="button" class="secondary">とじる</button>
+    </div>
+  </div>
+</section>
+
 <div id="printSheet"></div>
 <audio id="bgm" preload="auto"></audio>
 

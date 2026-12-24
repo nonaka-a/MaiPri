@@ -32,13 +32,15 @@ window.MaimaiOutfits = (() => {
   }
 
   function attach(group, card, ctx = {}) {
-    if (!group || !card) return;
+    if (!group || !card) return null;
     const key = card.outfitKey || 'default';
-    if (key === 'default') return;
+    if (key === 'default') return null;
     const def = REGISTRY[key];
     if (def && typeof def.build === 'function') {
-      def.build(group, card, ctx);
+      const updater = def.build(group, card, ctx);
+      return typeof updater === 'function' ? updater : null;
     }
+    return null;
   }
 
   function createBlueJewelTexture() {
@@ -1680,6 +1682,229 @@ window.MaimaiOutfits = (() => {
       outfitGroup.add(chestJewelGroup);
 
       group.add(outfitGroup);
+    }
+  });
+
+  function createRedPlaidTexture(repeatX = 1) {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#d62839';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.translate(size * 0.5, size * 0.5);
+    ctx.rotate(Math.PI * 0.25);
+    const span = size * 2;
+    const step = 48;
+
+    // 淡いピンクの斜め帯
+    ctx.fillStyle = 'rgba(255, 132, 184, 0.55)';
+    for (let p = -span; p < span; p += step) {
+      ctx.fillRect(p, -span, 18, span * 2);
+      ctx.fillRect(-span, p, span * 2, 18);
+    }
+
+    // 黒茶の引き締めライン
+    ctx.fillStyle = 'rgba(43, 15, 24, 0.72)';
+    for (let p = -span; p < span; p += step) {
+      ctx.fillRect(p + 18, -span, 6, span * 2);
+      ctx.fillRect(-span, p + 18, span * 2, 6);
+    }
+
+    // 白のアクセント細線
+    ctx.fillStyle = 'rgba(255, 242, 246, 0.65)';
+    for (let p = -span; p < span; p += step) {
+      ctx.fillRect(p + 34, -span, 3, span * 2);
+      ctx.fillRect(-span, p + 34, span * 2, 3);
+    }
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    if (repeatX > 1) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, 1);
+    }
+    return tex;
+  }
+
+  function createStripeBrimTexture() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    // CylinderGeometry天面・底面UVの向きに合わせ、正面から見て縦ストライプになるよう水平帯で描画
+    const stripes = [
+      { y: 0.14, h: 0.065, color: '#1b72e8' },
+      { y: 0.34, h: 0.060, color: '#e62e3d' },
+      { y: 0.56, h: 0.065, color: '#ff74b5' },
+      { y: 0.78, h: 0.065, color: '#1b72e8' }
+    ];
+    for (let i = 0; i < stripes.length; i++) {
+      const st = stripes[i];
+      ctx.fillStyle = st.color;
+      ctx.fillRect(0, st.y * size, size, st.h * size);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createFlatDiamondAccentGeometry(hw = 0.095, hh = 0.115, depth = 0.022) {
+    const s = new THREE.Shape();
+    s.moveTo(0, hh);
+    s.lineTo(-hw, 0);
+    s.lineTo(0, -hh);
+    s.lineTo(hw, 0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: 0.007,
+      bevelSize: 0.005,
+      bevelSegments: 2
+    });
+    geo.translate(0, 0, -depth * 0.5);
+    return geo;
+  }
+
+  function createHangingDiamondGeometry(hw = 0.064, h = 0.155, depth = 0.012) {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.lineTo(-hw, -h * 0.5);
+    s.lineTo(0, -h);
+    s.lineTo(hw, -h * 0.5);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.003,
+      bevelSegments: 1
+    });
+    geo.translate(0, 0, -depth * 0.5);
+    return geo;
+  }
+
+  // no07: おきにいりチェック
+  register('okiniiriCheck', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+      const outColor = 0x240b09;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 1. 赤チェック柄のトップハット（白地ストライプつば＋黄色ひし形アクセント）
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0.05, 0.605, 0.08);
+      hatGroup.rotation.set(0.28, 0, -0.05);
+
+      const brimTex = createStripeBrimTexture();
+      const brimSideMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const brimCapMat = new THREE.MeshBasicMaterial({ map: brimTex });
+      const brimGeo = new THREE.CylinderGeometry(0.54, 0.56, 0.096, 36);
+      hatGroup.add(new THREE.Mesh(brimGeo, [brimSideMat, brimCapMat, brimSideMat]));
+
+      const brimOut = new THREE.Mesh(brimGeo, outlineMat);
+      brimOut.scale.set(1.05, 1.26, 1.05);
+      hatGroup.add(brimOut);
+
+      const crownSideTex = createRedPlaidTexture(3);
+      const crownTopTex = createRedPlaidTexture(1);
+      const crownSideMat = new THREE.MeshBasicMaterial({ map: crownSideTex });
+      const crownTopMat = new THREE.MeshBasicMaterial({ map: crownTopTex });
+      const crownGeo = new THREE.CylinderGeometry(0.32, 0.25, 0.36, 32);
+      const crown = new THREE.Mesh(crownGeo, [crownSideMat, crownTopMat, crownTopMat]);
+      crown.position.y = 0.22;
+      hatGroup.add(crown);
+
+      const crownOut = new THREE.Mesh(crownGeo, outlineMat);
+      crownOut.position.y = 0.22;
+      crownOut.scale.set(1.07, 1.06, 1.07);
+      hatGroup.add(crownOut);
+
+      // 前面の黄色いひし形アクセント
+      const hatDiamondGeo = createFlatDiamondAccentGeometry(0.086, 0.110, 0.022);
+      const hatDiamondMat = new THREE.MeshBasicMaterial({ color: 0xffe033 });
+      const hatDiamondGroup = new THREE.Group();
+      hatDiamondGroup.position.set(0, 0.225, 0.305);
+      hatDiamondGroup.rotation.x = -0.19;
+      hatDiamondGroup.add(new THREE.Mesh(hatDiamondGeo, hatDiamondMat));
+      const hatDiamondOut = new THREE.Mesh(hatDiamondGeo, outlineMat);
+      hatDiamondOut.scale.set(1.16, 1.16, 1.42);
+      hatDiamondGroup.add(hatDiamondOut);
+      hatGroup.add(hatDiamondGroup);
+
+      outfitGroup.add(hatGroup);
+
+      // 2. 顔の横から垂れる青い薄いひし形チェーン（左右2本・ゆらゆら揺れる）
+      const diamondHeight = 0.155;
+      const hangGeo = createHangingDiamondGeometry(0.064, diamondHeight, 0.012);
+      const blueMats = [
+        new THREE.MeshBasicMaterial({ color: 0x1f6fe5 }),
+        new THREE.MeshBasicMaterial({ color: 0x45a3ff })
+      ];
+      const swingLinks = [];
+
+      const buildSwingChain = (side, anchorX, anchorY, anchorZ, phaseOffset) => {
+        const root = new THREE.Group();
+        root.position.set(anchorX, anchorY, anchorZ);
+        let parent = root;
+        const count = 5;
+
+        for (let i = 0; i < count; i++) {
+          const link = new THREE.Group();
+          if (i > 0) {
+            link.position.set(0, -(diamondHeight - 0.010), 0);
+          }
+          link.add(new THREE.Mesh(hangGeo, blueMats[i % 2]));
+          const linkOut = new THREE.Mesh(hangGeo, outlineMat);
+          linkOut.position.y = 0.008;
+          linkOut.scale.set(1.16, 1.10, 1.65);
+          link.add(linkOut);
+          parent.add(link);
+          swingLinks.push({
+            link,
+            index: i,
+            side,
+            baseX: i === 0 ? -0.26 : (i === 1 ? 0.22 : 0.0),
+            baseZ: i === 0 ? side * 0.22 : (i === 1 ? side * -0.14 : side * -0.02),
+            phaseOffset
+          });
+          parent = link;
+        }
+        return root;
+      };
+
+      outfitGroup.add(buildSwingChain(-1, -0.43, 0.18, 0.44, 0.0));
+      outfitGroup.add(buildSwingChain(1, 0.43, 0.18, 0.44, 1.15));
+
+      group.add(outfitGroup);
+
+      return function updateOkiniiriCheck(t) {
+        for (let i = 0; i < swingLinks.length; i++) {
+          const item = swingLinks[i];
+          const k = item.index;
+          const lag = k * 0.58;
+          const swayZ = Math.sin(t * 2.5 - lag + item.phaseOffset) * (0.055 + k * 0.022)
+            + Math.sin(t * 4.3 - lag * 1.2 + item.phaseOffset) * 0.020;
+          const swayX = Math.sin(t * 1.9 - lag * 0.9 + item.phaseOffset * 0.8) * (k === 0 ? 0.020 : 0.042 + k * 0.018);
+          const twistY = Math.sin(t * 2.2 - lag + item.phaseOffset) * (0.10 + k * 0.045) * item.side;
+          item.link.rotation.z = item.baseZ + swayZ * item.side;
+          item.link.rotation.x = item.baseX + swayX;
+          item.link.rotation.y = twistY;
+        }
+      };
     }
   });
 

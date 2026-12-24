@@ -105,6 +105,7 @@ window.CardView = (() => {
       entry.group = built.group;
       entry.leftWingPivot = built.leftWingPivot;
       entry.rightWingPivot = built.rightWingPivot;
+      entry.updateOutfit = typeof built.updateOutfit === 'function' ? built.updateOutfit : null;
     }
   }
 
@@ -184,21 +185,176 @@ window.CardView = (() => {
     return card;
   }
 
-  function buildPrintCards() {
+  let printSelectEventsBound = false;
+
+  function buildPrintCards(selectedIds = null) {
     const sheet = document.getElementById('printSheet');
-    if (!sheet || sheet.dataset.built) return;
-    sheet.dataset.built = '1';
-    window.CardData.CATALOG.forEach(c => {
+    if (!sheet) return 0;
+    const allowSet = selectedIds ? new Set(selectedIds) : null;
+    const targets = allowSet
+      ? window.CardData.CATALOG.filter(c => allowSet.has(c.id))
+      : window.CardData.CATALOG;
+
+    sheet.innerHTML = '';
+    targets.forEach(c => {
       const markerId = 'marker-' + c.id;
       const card = createCardElement(c, markerId);
       sheet.appendChild(card);
       drawMarkerCanvas(document.getElementById(markerId), c.id);
     });
+    return targets.length;
   }
 
-  function printCards() {
-    buildPrintCards();
+  function printCards(selectedIds = null) {
+    const count = buildPrintCards(selectedIds);
+    if (count <= 0) return;
     setTimeout(() => window.print(), 80);
+  }
+
+  function isPrintSelectorOpen() {
+    const modal = document.getElementById('printSelectModal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function closePrintSelector() {
+    const modal = document.getElementById('printSelectModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function getSelectedPrintCardIds() {
+    const listEl = document.getElementById('printSelectList');
+    if (!listEl) return [];
+    const checked = listEl.querySelectorAll('input.printCardCheckbox:checked');
+    const ids = [];
+    checked.forEach(input => {
+      const id = Number(input.value);
+      if (Number.isFinite(id)) ids.push(id);
+    });
+    return ids;
+  }
+
+  function updatePrintSelectStatus() {
+    const listEl = document.getElementById('printSelectList');
+    const countEl = document.getElementById('printSelectCount');
+    const runBtn = document.getElementById('printSelectedRunBtn');
+    if (!listEl) return;
+    const total = listEl.querySelectorAll('input.printCardCheckbox').length;
+    const selected = getSelectedPrintCardIds().length;
+    if (countEl) {
+      countEl.textContent = selected + ' / ' + total + '枚 選択中';
+    }
+    if (runBtn) {
+      runBtn.disabled = selected === 0;
+    }
+  }
+
+  function createPrintSelectGroup(title, cards) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'printSelectGroup';
+    const heading = document.createElement('div');
+    heading.className = 'printSelectGroupTitle';
+    heading.textContent = title;
+    groupEl.appendChild(heading);
+
+    cards.forEach(c => {
+      const label = document.createElement('label');
+      label.className = 'printSelectItem';
+      const stars = '★'.repeat(Math.max(1, Math.min(5, c.rarity || 1)));
+      const displayName = c.type === 'costume'
+        ? c.costumeName
+        : (c.name + '（' + (c.costumeName || 'ノーマル') + '）');
+
+      label.innerHTML =
+        '<input type="checkbox" class="printCardCheckbox" value="' + c.id + '" checked>' +
+        '<span class="printSelectSwatch" style="background:' + c.cardAccent + '"></span>' +
+        '<span class="printSelectNo">' + (c.cardNo || '') + '</span>' +
+        '<span class="printSelectName">' + displayName + '</span>' +
+        '<span class="printSelectMeta">' + stars + ' / ' + c.kirakiraPower + ' KP</span>';
+
+      const checkbox = label.querySelector('input.printCardCheckbox');
+      if (checkbox) {
+        checkbox.addEventListener('change', updatePrintSelectStatus);
+      }
+      groupEl.appendChild(label);
+    });
+    return groupEl;
+  }
+
+  function bindPrintSelectEvents() {
+    if (printSelectEventsBound) return;
+    const modal = document.getElementById('printSelectModal');
+    if (!modal) return;
+    printSelectEventsBound = true;
+
+    const allBtn = document.getElementById('printSelectAllBtn');
+    const noneBtn = document.getElementById('printSelectNoneBtn');
+    const runBtn = document.getElementById('printSelectedRunBtn');
+    const closeBtn = document.getElementById('printSelectCloseBtn');
+
+    modal.addEventListener('click', e => {
+      if (e.target === modal) {
+        if (window.Sound) window.Sound.playButton();
+        closePrintSelector();
+      }
+    });
+
+    if (allBtn) {
+      allBtn.addEventListener('click', () => {
+        if (window.Sound) window.Sound.playButton();
+        const boxes = modal.querySelectorAll('input.printCardCheckbox');
+        boxes.forEach(b => { b.checked = true; });
+        updatePrintSelectStatus();
+      });
+    }
+
+    if (noneBtn) {
+      noneBtn.addEventListener('click', () => {
+        if (window.Sound) window.Sound.playButton();
+        const boxes = modal.querySelectorAll('input.printCardCheckbox');
+        boxes.forEach(b => { b.checked = false; });
+        updatePrintSelectStatus();
+      });
+    }
+
+    if (runBtn) {
+      runBtn.addEventListener('click', () => {
+        const ids = getSelectedPrintCardIds();
+        if (!ids.length) return;
+        if (window.Sound) window.Sound.playButton();
+        closePrintSelector();
+        printCards(ids);
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        if (window.Sound) window.Sound.playButton();
+        closePrintSelector();
+      });
+    }
+  }
+
+  function openPrintSelector() {
+    bindPrintSelectEvents();
+    const modal = document.getElementById('printSelectModal');
+    const listEl = document.getElementById('printSelectList');
+    if (!modal || !listEl) {
+      printCards();
+      return;
+    }
+    if (!listEl.dataset.built) {
+      listEl.dataset.built = '1';
+      const charCards = window.CardData.getCharacterCards();
+      const costumeCards = window.CardData.getCostumeCards();
+      if (charCards.length) {
+        listEl.appendChild(createPrintSelectGroup('キャラカード', charCards));
+      }
+      if (costumeCards.length) {
+        listEl.appendChild(createPrintSelectGroup('いしょうカード', costumeCards));
+      }
+    }
+    updatePrintSelectStatus();
+    modal.classList.remove('hidden');
   }
 
   function ensureDevPreviewRenderer() {
@@ -399,6 +555,7 @@ window.CardView = (() => {
         group: built.group,
         leftWingPivot: built.leftWingPivot,
         rightWingPivot: built.rightWingPivot,
+        updateOutfit: typeof built.updateOutfit === 'function' ? built.updateOutfit : null,
         autoSpin: true,
         isDragging: false,
         userYaw: 0,
@@ -499,6 +656,9 @@ window.CardView = (() => {
         entry.leftWingPivot.rotation.y = -0.58 + flap * 0.62;
         entry.rightWingPivot.rotation.y = 0.58 - flap * 0.62;
       }
+      if (entry.updateOutfit) {
+        entry.updateOutfit(t + i * 0.4, 0.016);
+      }
       devPreviewRenderer.render(devPreviewScene, devPreviewCamera);
       entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
       entry.ctx.drawImage(devPreviewRenderer.domElement, 0, 0);
@@ -511,6 +671,9 @@ window.CardView = (() => {
     createCardElement,
     buildPrintCards,
     printCards,
+    openPrintSelector,
+    closePrintSelector,
+    isPrintSelectorOpen,
     buildDevCatalog,
     renderDevCatalogPreviews,
     openDevCardZoom,

@@ -107,13 +107,14 @@ window.MaimaiModel = (() => {
 
   function attachOutfitParts(group, card) {
     const outfitKey = card && card.outfitKey ? card.outfitKey : 'default';
-    if (outfitKey === 'default') return;
+    if (outfitKey === 'default') return null;
     if (window.MaimaiOutfits) {
-      window.MaimaiOutfits.attach(group, card, {
+      return window.MaimaiOutfits.attach(group, card, {
         bodyRadius: 0.6,
         outlineColor: card.outline
-      });
+      }) || null;
     }
+    return null;
   }
 
   function build(card, expr = 'normal', blinking = false) {

@@ -462,6 +462,7 @@ let isBlinking = false;
 let blinkTimer = 2.4;
 let leftWingPivot = null;
 let rightWingPivot = null;
+let updateOutfit = null;
 
 // キャラの現在位置・目標位置（ワールド座標）
 let charBaseX = 0;
@@ -578,6 +579,7 @@ function createMaimai() {
     faceTexture = null;
     leftWingPivot = null;
     rightWingPivot = null;
+    updateOutfit = null;
   }
   const built = window.MaimaiModel.build(selectedCharacter, expression, isBlinking);
   maimai = built.group;
@@ -586,6 +588,7 @@ function createMaimai() {
   faceTexture = built.faceTexture;
   leftWingPivot = built.leftWingPivot;
   rightWingPivot = built.rightWingPivot;
+  updateOutfit = typeof built.updateOutfit === 'function' ? built.updateOutfit : null;
 
   maimai.scale.setScalar(charScale);
   maimai.position.set(charBaseX, charBaseY, 0);
@@ -2793,7 +2796,7 @@ function finishGame() {
 /* ---------------- 印刷用カード & 開発者用一覧 ----------------
    描画本体は cardView.js（window.CardView）へ分離。 */
 function printCards() {
-  window.CardView.printCards();
+  window.CardView.openPrintSelector();
 }
 
 function openDevCatalog() {
@@ -2956,6 +2959,11 @@ addEventListener('keydown', e => {
       closeDevCatalog();
       return;
     }
+  }
+  if (!e.repeat && e.key === 'Escape' && window.CardView && typeof window.CardView.isPrintSelectorOpen === 'function' && window.CardView.isPrintSelectorOpen()) {
+    e.preventDefault();
+    window.CardView.closePrintSelector();
+    return;
   }
   if (mode === 'devCatalog' && !e.repeat && e.key === 'Escape') {
     e.preventDefault();
@@ -3284,6 +3292,9 @@ function animate(now) {
     if (leftWingPivot && rightWingPivot) {
       leftWingPivot.rotation.y = -0.58 + flap * 0.62;
       rightWingPivot.rotation.y = 0.58 - flap * 0.62;
+    }
+    if (updateOutfit) {
+      updateOutfit(t, dt);
     }
 
     const floorOffset = 0.62 * charScale;

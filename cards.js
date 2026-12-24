@@ -221,6 +221,21 @@ window.CardData = (() => {
       cardLight: '#f4ffeb',
       cardDark: '#1d4f16',
       ringColor: 0x9fe62e
+    },
+    {
+      id: 16,
+      cardNo: 'CS-007',
+      type: 'costume',
+      costumeName: 'おきにいりチェック',
+      rarity: 3,
+      kirakiraPower: 1220,
+      outfitKey: 'okiniiriCheck',
+      markerCode: ['1010', '1011', '0110', '0111'],
+      cardAccent: '#e63950',
+      cardAccent2: '#2575fc',
+      cardLight: '#fff5f7',
+      cardDark: '#6e1026',
+      ringColor: 0xff5c8a
     }
   ];
 
