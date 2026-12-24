@@ -191,6 +191,21 @@ window.CardData = (() => {
       cardLight: '#f6f0ff',
       cardDark: '#36136b',
       ringColor: 0x9b5cff
+    },
+    {
+      id: 14,
+      cardNo: 'CS-005',
+      type: 'costume',
+      costumeName: 'おかしスペシャル',
+      rarity: 3,
+      kirakiraPower: 1000,
+      outfitKey: 'okashiSpecial',
+      markerCode: ['1000', '0010', '0000', '1111'],
+      cardAccent: '#ff52a0',
+      cardAccent2: '#6b3a1e',
+      cardLight: '#fff5ee',
+      cardDark: '#3a1808',
+      ringColor: 0xff85c0
     }
   ];
 

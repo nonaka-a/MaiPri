@@ -1966,6 +1966,107 @@ button.ghost:active {
   color: #fff;
 }
 
+/* 衣装カード：おかしスペシャル（★3 ストロベリーピンク×チョコ×ゴールド特別仕様） */
+.printCard[data-outfit="okashiSpecial"] {
+  --card-accent: #ff52a0;
+  --card-accent2: #6b3a1e;
+  --card-light: #fff5ee;
+  --card-dark: #3a1808;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 248, 178, 0.94) 0%, rgba(255, 248, 178, 0) 24%),
+    radial-gradient(circle at 84% 86%, rgba(255, 196, 224, 0.85) 0%, rgba(255, 196, 224, 0) 30%),
+    radial-gradient(circle, rgba(255, 246, 178, 0.88) 0.46mm, transparent 0.62mm) 0 0 / 3.0mm 3.0mm,
+    linear-gradient(135deg, #fff099 0%, #ff52a0 24%, #ff9ecb 44%, #ffd452 62%, #6b3a1e 84%, #fff099 100%);
+  box-shadow:
+    inset 0 0 0 0.72mm #ffe875,
+    inset 0 0 0 1.25mm rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1.65mm #ff85c0;
+}
+
+.printCard[data-outfit="okashiSpecial"] .printCardInner {
+  border: 0.6mm solid #fff6c2;
+  background:
+    radial-gradient(circle at 20% 14%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 26%),
+    radial-gradient(circle at 82% 78%, rgba(255, 228, 128, 0.56) 0%, rgba(255, 228, 128, 0) 34%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 236, 148, 0.28) 0 0.4mm,
+      transparent 0.4mm 3.2mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.28) 0 0.4mm,
+      transparent 0.4mm 3.2mm
+    ),
+    linear-gradient(155deg, #ff64ac 0%, #ff96c8 40%, #b36230 78%, #6b3a1e 100%);
+  box-shadow: inset 0 0 5mm rgba(255, 240, 160, 0.48);
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardRarity {
+  border-color: #fff8c4;
+  background: linear-gradient(90deg, #ff52a0 0%, #ffb703 52%, #6b3a1e 100%);
+  color: #fff380;
+  box-shadow:
+    0 0 0 0.3mm #ffe066,
+    0 0 1.5mm rgba(255, 224, 96, 0.8);
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardHeader {
+  border: 0.55mm solid #fff8cc;
+  background: linear-gradient(90deg, #ff4fa3 0%, #ffb75c 48%, #6b3a1e 100%);
+  box-shadow:
+    inset 0 0.55mm 0 rgba(255, 255, 255, 0.78),
+    0 0 0 0.32mm #ffd452,
+    0 0.65mm 0 #3a1808;
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardHeaderStar {
+  color: #fff080;
+  font-size: 8.2pt;
+}
+
+.printCard[data-outfit="okashiSpecial"] .drawArea {
+  border: 0.62mm solid #fff8cc;
+  box-shadow:
+    inset 0 0 0 0.55mm #ff52a0,
+    inset 0 0 0 1.1mm #ffd452,
+    inset 0 0 0 1.5mm #6b3a1e,
+    0 0.7mm 0 rgba(58, 24, 8, 0.35);
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardNamePill {
+  border-color: #fff6c2;
+  background: linear-gradient(180deg, #ff78ba 0%, #8f4720 100%);
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardPowerPill {
+  border-color: #fff8cc;
+  background: linear-gradient(180deg, #fff5a8 0%, #ff9f1c 100%);
+}
+
+.printCard[data-outfit="okashiSpecial"] .cardLogoBadge {
+  border-color: #fff4b2;
+  background: linear-gradient(90deg, #3a1808 0%, #ff52a0 100%);
+}
+
+.printCard[data-outfit="okashiSpecial"] .markerBox {
+  border-color: #fff6c2;
+  box-shadow:
+    0 0 0 0.45mm #ff52a0,
+    0 0 0 0.85mm #ffd452,
+    0 0.65mm 0 #3a1808;
+}
+
+.charConfirmOverlay[data-outfit="okashiSpecial"] .confirmCostumeBadge {
+  background: linear-gradient(90deg, #ff4fa3 0%, #ffb75c 50%, #6b3a1e 100%);
+  border-color: #fff8cc;
+  box-shadow:
+    0 0 0 3px #ffd452,
+    0 0 18px rgba(255, 82, 160, 0.55),
+    0 6px 14px rgba(58, 24, 8, 0.4);
+  color: #fff;
+}
+
 @page {
   size: A4 portrait;
   margin: 5mm;

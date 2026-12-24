@@ -960,6 +960,415 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createChocolatePipGeometry(w = 0.126, h = 0.088, d = 0.022) {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const s = new THREE.Shape();
+    s.moveTo(-hw, -hh);
+    s.lineTo(hw, -hh);
+    s.lineTo(hw, hh);
+    s.lineTo(-hw, hh);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: d,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.007,
+      bevelSegments: 2
+    });
+    geo.translate(0, 0, -d * 0.5);
+    return geo;
+  }
+
+  function createCandyWrapperSideGeometry() {
+    const s = new THREE.Shape();
+    s.moveTo(0.032, -0.032);
+    s.lineTo(0.242, -0.108);
+    const teeth = 5;
+    const yMin = -0.108;
+    const yMax = 0.108;
+    const step = (yMax - yMin) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const yMid = yMin + step * (i + 0.5);
+      const yEnd = yMin + step * (i + 1);
+      s.lineTo(0.278, yMid);
+      s.lineTo(0.242, yEnd);
+    }
+    s.lineTo(0.032, 0.032);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: 0.020,
+      bevelEnabled: true,
+      bevelThickness: 0.007,
+      bevelSize: 0.005,
+      bevelSegments: 2
+    });
+    geo.translate(0, 0, -0.010);
+    return geo;
+  }
+
+  function createPinkCandyBallTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#ff9ed0');
+    grad.addColorStop(0.55, '#ff4fa3');
+    grad.addColorStop(1, '#cf2074');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(size * 0.40, size * 0.36, 15, 11, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(size * 0.56, size * 0.48, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createCandyStickTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#ffda59');
+    grad.addColorStop(0.55, '#ffa61c');
+    grad.addColorStop(1, '#d97300');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = 'rgba(255, 250, 210, 0.38)';
+    ctx.fillRect(size * 0.16, 0, size * 0.15, size);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createSwirlCandyTexture() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = '#ff4fa3';
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const turns = 3.1;
+    const steps = 160;
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps;
+      const ang = f * turns * Math.PI * 2;
+      const rad = f * 124;
+      const x = cx + Math.cos(ang) * rad;
+      const y = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // ふちの淡いピンクリング
+    ctx.strokeStyle = '#ff72b8';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // ツヤハイライト
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 38, cy - 42, 34, 15, -0.58, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createKonpeitoGeometry(coreR = 0.036, bumpR = 0.017) {
+    const positions = [];
+    const normals = [];
+    const pushSphere = (radius, ox, oy, oz, widthSegs = 7, heightSegs = 5) => {
+      const s = new THREE.SphereGeometry(radius, widthSegs, heightSegs);
+      const nonIdx = s.toNonIndexed();
+      const posAttr = nonIdx.attributes.position;
+      const normAttr = nonIdx.attributes.normal;
+      for (let i = 0; i < posAttr.count; i++) {
+        positions.push(
+          posAttr.getX(i) + ox,
+          posAttr.getY(i) + oy,
+          posAttr.getZ(i) + oz
+        );
+        normals.push(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i));
+      }
+      s.dispose();
+      nonIdx.dispose();
+    };
+
+    pushSphere(coreR, 0, 0, 0, 8, 6);
+
+    const phi = (1 + Math.sqrt(5)) * 0.5;
+    const inv = 1 / Math.hypot(1, phi);
+    const dirs = [
+      [0, 1, phi], [0, -1, phi], [0, 1, -phi], [0, -1, -phi],
+      [1, phi, 0], [-1, phi, 0], [1, -phi, 0], [-1, -phi, 0],
+      [phi, 0, 1], [-phi, 0, 1], [phi, 0, -1], [-phi, 0, -1]
+    ];
+    const dist = coreR * 0.88;
+    for (let i = 0; i < dirs.length; i++) {
+      const [dx, dy, dz] = dirs[i];
+      pushSphere(bumpR, dx * inv * dist, dy * inv * dist, dz * inv * dist, 6, 4);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    return geo;
+  }
+
+  // no05: おかしスペシャル
+  register('okashiSpecial', {
+    build(group, card, ctx = {}) {
+      const outfitGroup = new THREE.Group();
+      const bodyRadius = ctx.bodyRadius !== undefined ? ctx.bodyRadius : 0.6;
+      const outColor = 0x240b09;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 1. 板チョコのハット（右斜め上）
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0.30, 0.50, 0.08);
+      hatGroup.rotation.set(0.06, 0.14, -0.44);
+
+      const chocoBrimMat = new THREE.MeshBasicMaterial({ color: 0x3f1e0e });
+      const chocoDarkMat = new THREE.MeshBasicMaterial({ color: 0x261108 });
+      const chocoPipMat = new THREE.MeshBasicMaterial({ color: 0x4d2714 });
+
+      const brimGeo = new THREE.CylinderGeometry(0.34, 0.35, 0.044, 32);
+      hatGroup.add(new THREE.Mesh(brimGeo, chocoBrimMat));
+      const brimOut = new THREE.Mesh(brimGeo, outlineMat);
+      brimOut.scale.set(1.07, 1.42, 1.07);
+      hatGroup.add(brimOut);
+
+      // クラウン本体（溝部分になる濃いチョコ色）
+      const crownGeo = new THREE.CylinderGeometry(0.20, 0.235, 0.38, 32);
+      const crown = new THREE.Mesh(crownGeo, chocoDarkMat);
+      crown.position.y = 0.20;
+      hatGroup.add(crown);
+
+      const crownOut = new THREE.Mesh(crownGeo, outlineMat);
+      crownOut.position.y = 0.20;
+      crownOut.scale.set(1.13, 1.08, 1.13);
+      hatGroup.add(crownOut);
+
+      // 立体的な板チョコの格子ブロック（3段×8列）
+      const pipGeo = createChocolatePipGeometry(0.118, 0.082, 0.022);
+      const rows = [0.082, 0.200, 0.318];
+      const cols = 8;
+      const crownSlope = -0.092;
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const py = rows[rIdx];
+        const frac = (py - 0.01) / 0.38;
+        const rad = 0.235 - frac * 0.035 + 0.008;
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const ang = (cIdx / cols) * Math.PI * 2;
+          const pipHolder = new THREE.Group();
+          pipHolder.position.set(Math.sin(ang) * rad, py, Math.cos(ang) * rad);
+          pipHolder.rotation.y = ang;
+          const pipMesh = new THREE.Mesh(pipGeo, chocoPipMat);
+          pipMesh.rotation.x = crownSlope;
+          pipHolder.add(pipMesh);
+          hatGroup.add(pipHolder);
+        }
+      }
+
+      // ハット天面の2×2板チョコブロック
+      const topPipGeo = createChocolatePipGeometry(0.125, 0.125, 0.020);
+      const topOffsets = [[-0.072, -0.072], [0.072, -0.072], [-0.072, 0.072], [0.072, 0.072]];
+      for (let i = 0; i < topOffsets.length; i++) {
+        const [ox, oz] = topOffsets[i];
+        const topPip = new THREE.Mesh(topPipGeo, chocoPipMat);
+        topPip.position.set(ox, 0.394, oz);
+        topPip.rotation.x = -Math.PI * 0.5;
+        hatGroup.add(topPip);
+      }
+
+      outfitGroup.add(hatGroup);
+
+      // 2. 胸元のリボン風キャンディ（包み紙＋中央ピンク飴玉）
+      const candyBowGroup = new THREE.Group();
+      candyBowGroup.position.set(0, -0.365, 0.538);
+      candyBowGroup.rotation.x = 0.58;
+
+      const wrapMat = new THREE.MeshBasicMaterial({ color: 0xff6eb4 });
+      const creaseMat = new THREE.MeshBasicMaterial({ color: 0xd63682 });
+      const wrapGeo = createCandyWrapperSideGeometry();
+      const creaseGeo = new THREE.CylinderGeometry(0.008, 0.011, 0.19, 8);
+
+      const buildWrapperSide = () => {
+        const sideGroup = new THREE.Group();
+        sideGroup.add(new THREE.Mesh(wrapGeo, wrapMat));
+        const wrapOut = new THREE.Mesh(wrapGeo, outlineMat);
+        wrapOut.scale.set(1.06, 1.12, 1.48);
+        sideGroup.add(wrapOut);
+
+        const creaseAngles = [-0.20, 0, 0.20];
+        for (let i = 0; i < creaseAngles.length; i++) {
+          const ang = creaseAngles[i];
+          const crease = new THREE.Mesh(creaseGeo, creaseMat);
+          crease.position.set(0.155, Math.sin(ang) * 0.055, 0.018);
+          crease.rotation.z = -Math.PI * 0.5 + ang;
+          sideGroup.add(crease);
+        }
+        return sideGroup;
+      };
+
+      const rightWrapPivot = new THREE.Group();
+      rightWrapPivot.rotation.y = 0.30;
+      rightWrapPivot.add(buildWrapperSide());
+      candyBowGroup.add(rightWrapPivot);
+
+      const leftWrapPivot = new THREE.Group();
+      leftWrapPivot.rotation.y = -0.30;
+      const leftWrapMirror = new THREE.Group();
+      leftWrapMirror.scale.set(-1, 1, 1);
+      leftWrapMirror.add(buildWrapperSide());
+      leftWrapPivot.add(leftWrapMirror);
+      candyBowGroup.add(leftWrapPivot);
+
+      const ballHolder = new THREE.Group();
+      ballHolder.position.set(0, 0, 0.026);
+      ballHolder.scale.set(1, 1, 0.62);
+      const ballTex = createPinkCandyBallTexture();
+      const ballGeo = new THREE.SphereGeometry(0.102, 24, 24);
+      const ballMesh = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ map: ballTex }));
+      ballMesh.rotation.y = -Math.PI * 0.5;
+      ballHolder.add(ballMesh);
+      const ballOut = new THREE.Mesh(ballGeo, outlineMat);
+      ballOut.scale.setScalar(1.15);
+      ballHolder.add(ballOut);
+      candyBowGroup.add(ballHolder);
+
+      outfitGroup.add(candyBowGroup);
+
+      // 3. ペロペロキャンディ（右側・斜め上向き）
+      const lollipopGroup = new THREE.Group();
+      lollipopGroup.position.set(0.60, -0.36, 0.16);
+      lollipopGroup.rotation.z = -0.42;
+
+      const stickTex = createCandyStickTexture();
+      const stickMat = new THREE.MeshBasicMaterial({ map: stickTex });
+      const stickGeo = new THREE.CylinderGeometry(0.044, 0.038, 0.43, 20);
+      const stickMesh = new THREE.Mesh(stickGeo, stickMat);
+      stickMesh.position.y = 0.215;
+      lollipopGroup.add(stickMesh);
+
+      const stickOutGeo = new THREE.CylinderGeometry(0.056, 0.050, 0.455, 20);
+      const stickOut = new THREE.Mesh(stickOutGeo, outlineMat);
+      stickOut.position.y = 0.215;
+      lollipopGroup.add(stickOut);
+
+      const stickCapGeo = new THREE.SphereGeometry(0.038, 16, 12);
+      const stickCap = new THREE.Mesh(stickCapGeo, new THREE.MeshBasicMaterial({ color: 0xe88608 }));
+      stickCap.position.y = 0.0;
+      lollipopGroup.add(stickCap);
+      const stickCapOut = new THREE.Mesh(stickCapGeo, outlineMat);
+      stickCapOut.position.y = 0.0;
+      stickCapOut.scale.setScalar(1.32);
+      lollipopGroup.add(stickCapOut);
+
+      // 持ち手とキャンディのつなぎリング
+      const collarGeo = new THREE.TorusGeometry(0.048, 0.015, 10, 20);
+      const collarMat = new THREE.MeshBasicMaterial({ color: 0xff80c0 });
+      const collar = new THREE.Mesh(collarGeo, collarMat);
+      collar.position.y = 0.368;
+      collar.rotation.x = Math.PI * 0.5;
+      lollipopGroup.add(collar);
+      const collarOut = new THREE.Mesh(collarGeo, outlineMat);
+      collarOut.position.y = 0.368;
+      collarOut.rotation.x = Math.PI * 0.5;
+      collarOut.scale.set(1.16, 1.16, 1.38);
+      lollipopGroup.add(collarOut);
+
+      // うずまきロリポップ本体（表裏両面に渦巻き＋厚み）
+      const swirlTex = createSwirlCandyTexture();
+      const swirlSideMat = new THREE.MeshBasicMaterial({ color: 0xff62b0 });
+      const swirlFaceMat = new THREE.MeshBasicMaterial({ map: swirlTex });
+      const candyDiscGeo = new THREE.CylinderGeometry(0.155, 0.155, 0.072, 36);
+      const candyDisc = new THREE.Mesh(candyDiscGeo, [swirlSideMat, swirlFaceMat, swirlFaceMat]);
+      candyDisc.position.y = 0.515;
+      candyDisc.rotation.x = Math.PI * 0.5;
+      lollipopGroup.add(candyDisc);
+
+      const candyDiscOutGeo = new THREE.CylinderGeometry(0.171, 0.171, 0.092, 36);
+      const candyDiscOut = new THREE.Mesh(candyDiscOutGeo, outlineMat);
+      candyDiscOut.position.y = 0.515;
+      candyDiscOut.rotation.x = Math.PI * 0.5;
+      lollipopGroup.add(candyDiscOut);
+
+      outfitGroup.add(lollipopGroup);
+
+      // 4. パステルカラフルの金平糖（顔まわり＋背中・側面）
+      const konpeitoGeo = createKonpeitoGeometry(0.036, 0.017);
+      const konpeitoPalette = [
+        0xff94cc, // パステルピンク
+        0x7be3ff, // パステル水色
+        0xfff07a, // レモンイエロー
+        0xd0a6ff, // ラベンダー
+        0x9effd2, // ミント
+        0xffb88c  // ピーチ
+      ];
+      const konpeitoMats = konpeitoPalette.map(hex => new THREE.MeshBasicMaterial({ color: hex }));
+      const konpeitoPlacements = [
+        // 顔まわり（目・口を避けた頬・こめかみ）
+        { lon: -38, lat: 22, colorIdx: 2, scale: 1.04 },
+        { lon: 38, lat: 12, colorIdx: 0, scale: 1.04 },
+        { lon: -50, lat: -10, colorIdx: 1, scale: 0.90 },
+        // 背中（羽の位置 ±165° / lat +12° を避ける）
+        { lon: -138, lat: 30, colorIdx: 3, scale: 1.06 },
+        { lon: 132, lat: 26, colorIdx: 4, scale: 1.00 },
+        { lon: 118, lat: -20, colorIdx: 5, scale: 0.98 }
+      ];
+
+      const kDist = bodyRadius * 1.016;
+      for (let i = 0; i < konpeitoPlacements.length; i++) {
+        const kp = konpeitoPlacements[i];
+        const lon = (kp.lon * Math.PI) / 180;
+        const lat = (kp.lat * Math.PI) / 180;
+        const holder = new THREE.Group();
+        holder.position.set(
+          kDist * Math.cos(lat) * Math.sin(lon),
+          kDist * Math.sin(lat),
+          kDist * Math.cos(lat) * Math.cos(lon)
+        );
+        holder.rotation.set(i * 0.7, lon, i * 0.5);
+        holder.scale.setScalar(kp.scale);
+        holder.add(new THREE.Mesh(konpeitoGeo, konpeitoMats[kp.colorIdx]));
+        const kOut = new THREE.Mesh(konpeitoGeo, outlineMat);
+        kOut.scale.setScalar(1.16);
+        holder.add(kOut);
+        outfitGroup.add(holder);
+      }
+
+      group.add(outfitGroup);
+    }
+  });
+
   return {
     register,
     has,
