@@ -176,6 +176,21 @@ window.CardData = (() => {
       cardLight: '#eefaff',
       cardDark: '#164b9a',
       ringColor: 0x52c8ff
+    },
+    {
+      id: 13,
+      cardNo: 'CS-004',
+      type: 'costume',
+      costumeName: 'まほうつかいパープル',
+      rarity: 2,
+      kirakiraPower: 850,
+      outfitKey: 'mahoutsukaiPurple',
+      markerCode: ['1110', '1110', '1010', '1111'],
+      cardAccent: '#7c3aed',
+      cardAccent2: '#ff8a1f',
+      cardLight: '#f6f0ff',
+      cardDark: '#36136b',
+      ringColor: 0x9b5cff
     }
   ];
 

@@ -472,6 +472,494 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createWitchCrownGeometry(curve, radii, radiusOffset = 0, radialSegs = 24, tubularSegs = 28) {
+    const positions = [];
+    const indices = [];
+    const binormal = new THREE.Vector3(0, 0, 1);
+    const tangent = new THREE.Vector3();
+    const normal = new THREE.Vector3();
+    const pt = new THREE.Vector3();
+
+    const sampleRadius = t => {
+      const scaled = t * (radii.length - 1);
+      const i0 = Math.floor(scaled);
+      const i1 = Math.min(radii.length - 1, i0 + 1);
+      const f = scaled - i0;
+      return radii[i0] + (radii[i1] - radii[i0]) * f;
+    };
+
+    const ringStride = radialSegs + 1;
+    for (let i = 0; i <= tubularSegs; i++) {
+      const t = i / tubularSegs;
+      curve.getPoint(t, pt);
+      curve.getTangent(t, tangent).normalize();
+      normal.crossVectors(tangent, binormal).normalize();
+      const r = Math.max(0.004, sampleRadius(t) + radiusOffset);
+
+      for (let j = 0; j <= radialSegs; j++) {
+        const a = (j / radialSegs) * Math.PI * 2;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        positions.push(
+          pt.x + normal.x * cosA * r + binormal.x * sinA * r,
+          pt.y + normal.y * cosA * r + binormal.y * sinA * r,
+          pt.z + normal.z * cosA * r + binormal.z * sinA * r
+        );
+      }
+    }
+
+    for (let i = 0; i < tubularSegs; i++) {
+      for (let j = 0; j < radialSegs; j++) {
+        const a = i * ringStride + j;
+        const b = (i + 1) * ringStride + j;
+        const c = (i + 1) * ringStride + (j + 1);
+        const d = i * ringStride + (j + 1);
+        indices.push(a, b, c, a, c, d);
+      }
+    }
+
+    // 底キャップ
+    curve.getPoint(0, pt);
+    curve.getTangent(0, tangent).normalize();
+    const botCenterIdx = positions.length / 3;
+    positions.push(
+      pt.x - tangent.x * radiusOffset * 0.5,
+      pt.y - tangent.y * radiusOffset * 0.5,
+      pt.z - tangent.z * radiusOffset * 0.5
+    );
+    for (let j = 0; j < radialSegs; j++) {
+      indices.push(botCenterIdx, j, j + 1);
+    }
+
+    // 先端キャップ
+    curve.getPoint(1, pt);
+    curve.getTangent(1, tangent).normalize();
+    const topCenterIdx = positions.length / 3;
+    positions.push(
+      pt.x + tangent.x * (radiusOffset * 0.9 + 0.015),
+      pt.y + tangent.y * (radiusOffset * 0.9 + 0.015),
+      pt.z + tangent.z * (radiusOffset * 0.9 + 0.015)
+    );
+    const lastRingStart = tubularSegs * ringStride;
+    for (let j = 0; j < radialSegs; j++) {
+      indices.push(topCenterIdx, lastRingStart + j + 1, lastRingStart + j);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function createOrangeWandTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, '#ffa336');
+    grad.addColorStop(0.55, '#ff7817');
+    grad.addColorStop(1, '#d94d04');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.32)';
+    ctx.fillRect(size * 0.18, 0, size * 0.14, size);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createFancyWandShaftGeometry(radiusOffset = 0) {
+    const r = v => Math.max(0.002, v + radiusOffset);
+    const pts = [
+      new THREE.Vector2(0.002, 0.088 - radiusOffset * 0.6),
+      new THREE.Vector2(r(0.044), 0.095),
+      new THREE.Vector2(r(0.056), 0.108),
+      new THREE.Vector2(r(0.058), 0.128),
+      new THREE.Vector2(r(0.048), 0.150),
+      new THREE.Vector2(r(0.054), 0.240),
+      new THREE.Vector2(r(0.060), 0.305),
+      new THREE.Vector2(r(0.069), 0.338),
+      new THREE.Vector2(r(0.073), 0.362),
+      new THREE.Vector2(r(0.092), 0.392),
+      new THREE.Vector2(r(0.095), 0.412),
+      new THREE.Vector2(r(0.070), 0.424),
+      new THREE.Vector2(0.002, 0.428 + radiusOffset * 0.6)
+    ];
+    return new THREE.LatheGeometry(pts, 28);
+  }
+
+  function createSimpleHeartGeometry(scale = 0.0030, depth = 0.022) {
+    const shape = new THREE.Shape();
+    const pts = 32;
+    for (let i = 0; i < pts; i++) {
+      const t = (i / pts) * Math.PI * 2;
+      const x = 16 * Math.pow(Math.sin(t), 3) * scale;
+      const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: 0.009,
+      bevelSize: 0.007,
+      bevelSegments: 2,
+      curveSegments: 10
+    });
+    geo.center();
+    return geo;
+  }
+
+  function createMiniWingGeometry() {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.018);
+    shape.bezierCurveTo(0.032, -0.026, 0.064, -0.030, 0.088, -0.012);
+    shape.bezierCurveTo(0.104, 0.002, 0.112, 0.018, 0.098, 0.030);
+    shape.bezierCurveTo(0.114, 0.044, 0.108, 0.068, 0.082, 0.072);
+    shape.bezierCurveTo(0.056, 0.074, 0.024, 0.052, 0, 0.028);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.007,
+      bevelSize: 0.006,
+      bevelSegments: 2,
+      curveSegments: 10
+    });
+    geo.translate(0, 0, -0.009);
+    return geo;
+  }
+
+  function createFacetedStarJewel(outColor, outerR = 0.155) {
+    const jewel = new THREE.Group();
+    const innerR = outerR * 0.50;
+    const tableScale = 0.52;
+    const frontTableZ = 0.054;
+    const frontGirdleZ = 0.011;
+    const backGirdleZ = -0.011;
+    const backTableZ = -0.054;
+
+    const outerF = [];
+    const outerB = [];
+    const innerF = [];
+    const innerB = [];
+
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? outerR : innerR;
+      const a = (i * Math.PI) / 5 + Math.PI / 2;
+      const x = Math.cos(a) * rad;
+      const y = Math.sin(a) * rad;
+      outerF.push(new THREE.Vector3(x, y, frontGirdleZ));
+      outerB.push(new THREE.Vector3(x, y, backGirdleZ));
+      innerF.push(new THREE.Vector3(x * tableScale, y * tableScale, frontTableZ));
+      innerB.push(new THREE.Vector3(x * tableScale, y * tableScale, backTableZ));
+    }
+
+    const frontTableCenter = new THREE.Vector3(0, 0, frontTableZ);
+    const backTableCenter = new THREE.Vector3(0, 0, backTableZ);
+
+    const positions = [];
+    const colors = [];
+    const tmpCol = new THREE.Color();
+
+    const pushTri = (a, b, c, hex) => {
+      positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      tmpCol.setHex(hex);
+      for (let k = 0; k < 3; k++) {
+        colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      }
+    };
+
+    const pushQuad = (a, b, c, d, hex) => {
+      pushTri(a, b, c, hex);
+      pushTri(a, c, d, hex);
+    };
+
+    const tableColors = [
+      0xfff08a, 0xffe859, 0xffe03d, 0xffd21f, 0xffc614,
+      0xffbe0f, 0xffc81a, 0xffd633, 0xffe666, 0xfff399
+    ];
+    const facetColors = [
+      0xfff6b8, 0xffe45e, 0xfffa99, 0xffcb1c, 0xf2a400,
+      0xd98200, 0xe69100, 0xffbe14, 0xffdc4d, 0xffef85
+    ];
+
+    for (let i = 0; i < 10; i++) {
+      const next = (i + 1) % 10;
+      pushTri(frontTableCenter, innerF[i], innerF[next], tableColors[i]);
+      pushQuad(outerF[i], outerF[next], innerF[next], innerF[i], facetColors[i]);
+      pushQuad(outerB[i], outerB[next], outerF[next], outerF[i], 0xc97400);
+      pushQuad(innerB[i], innerB[next], outerB[next], outerB[i], facetColors[(i + 5) % 10]);
+      pushTri(backTableCenter, innerB[next], innerB[i], tableColors[(i + 5) % 10]);
+    }
+
+    const gemGeo = new THREE.BufferGeometry();
+    gemGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    gemGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    gemGeo.computeVertexNormals();
+
+    jewel.add(new THREE.Mesh(gemGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+
+    const gemOut = new THREE.Mesh(gemGeo, new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide }));
+    gemOut.scale.set(1.10, 1.10, 1.24);
+    jewel.add(gemOut);
+
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0x6b3a00 });
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const barGeoCache = new Map();
+    const addEdgeBar = (p1, p2, radius = 0.0034, zBias = 0.0018) => {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      if (len < 1e-5) return;
+      const key = radius.toFixed(4) + '_' + len.toFixed(4);
+      let geo = barGeoCache.get(key);
+      if (!geo) {
+        geo = new THREE.CylinderGeometry(radius, radius, len, 6);
+        barGeoCache.set(key, geo);
+      }
+      const mesh = new THREE.Mesh(geo, lineMat);
+      mesh.position.addVectors(p1, p2).multiplyScalar(0.5);
+      mesh.position.z += zBias;
+      mesh.quaternion.setFromUnitVectors(upAxis, dir.normalize());
+      jewel.add(mesh);
+    };
+
+    for (let i = 0; i < 10; i++) {
+      const next = (i + 1) % 10;
+      addEdgeBar(innerF[i], innerF[next], 0.0036, 0.0018);
+      addEdgeBar(innerF[i], outerF[i], 0.0032, 0.0018);
+      addEdgeBar(outerF[i], outerF[next], 0.0030, 0);
+      addEdgeBar(innerB[i], innerB[next], 0.0036, -0.0018);
+      addEdgeBar(innerB[i], outerB[i], 0.0032, -0.0018);
+    }
+
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const sparkleGeo = new THREE.ShapeGeometry(createFourPointSparkleShape(0.024));
+    const sparkleFront = new THREE.Mesh(sparkleGeo, shineMat);
+    sparkleFront.position.set(-0.026, 0.022, frontTableZ + 0.003);
+    jewel.add(sparkleFront);
+
+    const sparkleBack = new THREE.Mesh(sparkleGeo, shineMat);
+    sparkleBack.position.set(0.024, 0.020, backTableZ - 0.003);
+    sparkleBack.rotation.y = Math.PI;
+    jewel.add(sparkleBack);
+
+    return jewel;
+  }
+
+  // no04: まほうつかいパープル
+  register('mahoutsukaiPurple', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+      const outColor = 0x240b09;
+      const purpleColor = 0x6b32c8;
+      const yellowColor = 0xffe442;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 紫の魔法使い帽
+      const hatGroup = new THREE.Group();
+      hatGroup.position.set(0, 0.45, -0.01);
+      hatGroup.rotation.x = -0.05;
+
+      const brimGeo = new THREE.CylinderGeometry(0.66, 0.72, 0.056, 36);
+      const hatMat = new THREE.MeshBasicMaterial({ color: purpleColor });
+      const brim = new THREE.Mesh(brimGeo, hatMat);
+      brim.position.y = 0.01;
+      hatGroup.add(brim);
+
+      const brimOut = new THREE.Mesh(brimGeo, outlineMat);
+      brimOut.position.y = 0.01;
+      brimOut.scale.set(1.045, 1.56, 1.045);
+      hatGroup.add(brimOut);
+
+      // 右側へ折れ曲がる三角クラウン
+      const crownCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.00, 0.00, 0),
+        new THREE.Vector3(0.00, 0.20, 0),
+        new THREE.Vector3(0.02, 0.42, 0),
+        new THREE.Vector3(0.12, 0.56, 0),
+        new THREE.Vector3(0.28, 0.54, 0),
+        new THREE.Vector3(0.43, 0.42, 0)
+      ]);
+      const crownRadii = [0.39, 0.31, 0.20, 0.125, 0.082, 0.032];
+
+      const crownGeo = createWitchCrownGeometry(crownCurve, crownRadii, 0, 24, 28);
+      hatGroup.add(new THREE.Mesh(crownGeo, hatMat));
+
+      const crownOutGeo = createWitchCrownGeometry(crownCurve, crownRadii, 0.024, 24, 28);
+      hatGroup.add(new THREE.Mesh(crownOutGeo, outlineMat));
+
+      // 帽子の黄色い帯
+      const bandGeo = new THREE.CylinderGeometry(0.365, 0.402, 0.092, 32);
+      const bandMat = new THREE.MeshBasicMaterial({ color: yellowColor });
+      const band = new THREE.Mesh(bandGeo, bandMat);
+      band.position.y = 0.078;
+      hatGroup.add(band);
+
+      const bandOut = new THREE.Mesh(bandGeo, outlineMat);
+      bandOut.position.y = 0.078;
+      bandOut.scale.set(1.055, 1.24, 1.055);
+      hatGroup.add(bandOut);
+
+      // 帽子先端にぶら下がる小さな黄色い星
+      const cordGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.09, 8);
+      const cord = new THREE.Mesh(cordGeo, bandMat);
+      cord.position.set(0.43, 0.375, 0);
+      hatGroup.add(cord);
+
+      const cordOut = new THREE.Mesh(cordGeo, outlineMat);
+      cordOut.position.set(0.43, 0.375, 0);
+      cordOut.scale.set(1.7, 1.0, 1.7);
+      hatGroup.add(cordOut);
+
+      const tipStarGroup = new THREE.Group();
+      tipStarGroup.position.set(0.43, 0.30, 0);
+      tipStarGroup.rotation.z = -0.18;
+      const tipStarGeo = createFivePointStarGeometry(0.105, 0.048, 0.032);
+      tipStarGroup.add(new THREE.Mesh(tipStarGeo, bandMat));
+      const tipStarOut = new THREE.Mesh(tipStarGeo, outlineMat);
+      tipStarOut.scale.set(1.18, 1.18, 1.48);
+      tipStarGroup.add(tipStarOut);
+      hatGroup.add(tipStarGroup);
+
+      outfitGroup.add(hatGroup);
+
+      // オレンジのステッキ＋先端の浮いている宝石風の黄色い星
+      const wandGroup = new THREE.Group();
+      wandGroup.position.set(0.60, -0.38, 0.16);
+      wandGroup.rotation.z = -0.40;
+
+      const wandTex = createOrangeWandTexture();
+      const shaftMat = new THREE.MeshBasicMaterial({ map: wandTex });
+      const capMat = new THREE.MeshBasicMaterial({ color: 0xff9f38 });
+      const endStarMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+      const heartMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
+      const miniWingMat = new THREE.MeshBasicMaterial({ color: 0xffcf70 });
+      const rimMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
+
+      // 持ち手シャフト〜受け皿カップ本体
+      const shaftGeo = createFancyWandShaftGeometry(0);
+      wandGroup.add(new THREE.Mesh(shaftGeo, shaftMat));
+      const shaftOutGeo = createFancyWandShaftGeometry(0.015);
+      wandGroup.add(new THREE.Mesh(shaftOutGeo, outlineMat));
+
+      // 上端カップの縁取りリング
+      const rimGroup = new THREE.Group();
+      rimGroup.position.y = 0.408;
+      const rimGeo = new THREE.TorusGeometry(0.088, 0.013, 12, 24);
+      const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+      rimMesh.rotation.x = Math.PI * 0.5;
+      rimGroup.add(rimMesh);
+      const rimOutGeo = new THREE.TorusGeometry(0.088, 0.023, 12, 24);
+      const rimOut = new THREE.Mesh(rimOutGeo, outlineMat);
+      rimOut.rotation.x = Math.PI * 0.5;
+      rimGroup.add(rimOut);
+      wandGroup.add(rimGroup);
+
+      // 下端の縦リブ付きキャップ（石突き）
+      const capGroup = new THREE.Group();
+      capGroup.position.y = 0.072;
+      const capCoreGeo = new THREE.CylinderGeometry(0.056, 0.048, 0.050, 16);
+      capGroup.add(new THREE.Mesh(capCoreGeo, capMat));
+      const capCoreOut = new THREE.Mesh(capCoreGeo, outlineMat);
+      capCoreOut.scale.set(1.18, 1.16, 1.18);
+      capGroup.add(capCoreOut);
+
+      const ribGeo = new THREE.SphereGeometry(0.018, 10, 10);
+      const ribCount = 8;
+      for (let i = 0; i < ribCount; i++) {
+        const ang = (i / ribCount) * Math.PI * 2;
+        const ribHolder = new THREE.Group();
+        ribHolder.position.set(Math.cos(ang) * 0.048, -0.002, Math.sin(ang) * 0.048);
+        ribHolder.scale.set(0.85, 1.48, 0.85);
+        ribHolder.add(new THREE.Mesh(ribGeo, capMat));
+        const ribOut = new THREE.Mesh(ribGeo, outlineMat);
+        ribOut.scale.set(1.32, 1.24, 1.32);
+        ribHolder.add(ribOut);
+        capGroup.add(ribHolder);
+      }
+      wandGroup.add(capGroup);
+
+      // 下端のぷっくり星飾り
+      const endStarGroup = new THREE.Group();
+      endStarGroup.position.y = 0.016;
+      endStarGroup.rotation.z = Math.PI;
+      const endStarGeo = createFivePointStarGeometry(0.056, 0.029, 0.024);
+      endStarGroup.add(new THREE.Mesh(endStarGeo, endStarMat));
+      const endStarOut = new THREE.Mesh(endStarGeo, outlineMat);
+      endStarOut.scale.set(1.22, 1.22, 1.48);
+      endStarGroup.add(endStarOut);
+      wandGroup.add(endStarGroup);
+
+      // 上部（受け皿下）の小さな羽飾り（左右貫通配置で背面からも自然に見える）
+      const miniWingGeo = createMiniWingGeometry();
+      const wingRight = new THREE.Group();
+      wingRight.position.set(0.024, 0.340, 0);
+      wingRight.rotation.z = -0.10;
+      wingRight.add(new THREE.Mesh(miniWingGeo, miniWingMat));
+      const wingRightOut = new THREE.Mesh(miniWingGeo, outlineMat);
+      wingRightOut.scale.set(1.16, 1.18, 1.45);
+      wingRight.add(wingRightOut);
+      wandGroup.add(wingRight);
+
+      const wingLeft = new THREE.Group();
+      wingLeft.position.set(-0.024, 0.340, 0);
+      wingLeft.rotation.z = 0.10;
+      wingLeft.scale.set(-1, 1, 1);
+      wingLeft.add(new THREE.Mesh(miniWingGeo, miniWingMat));
+      const wingLeftOut = new THREE.Mesh(miniWingGeo, outlineMat);
+      wingLeftOut.scale.set(1.16, 1.18, 1.45);
+      wingLeft.add(wingLeftOut);
+      wandGroup.add(wingLeft);
+
+      // 上部ハート飾り（前後両面に配置）
+      const badgeHeartGeo = createSimpleHeartGeometry(0.0029, 0.022);
+      const heartFront = new THREE.Group();
+      heartFront.position.set(0, 0.345, 0.068);
+      heartFront.add(new THREE.Mesh(badgeHeartGeo, heartMat));
+      const heartFrontOut = new THREE.Mesh(badgeHeartGeo, outlineMat);
+      heartFrontOut.scale.set(1.20, 1.20, 1.40);
+      heartFront.add(heartFrontOut);
+      wandGroup.add(heartFront);
+
+      const heartBack = new THREE.Group();
+      heartBack.position.set(0, 0.345, -0.068);
+      heartBack.rotation.y = Math.PI;
+      heartBack.add(new THREE.Mesh(badgeHeartGeo, heartMat));
+      const heartBackOut = new THREE.Mesh(badgeHeartGeo, outlineMat);
+      heartBackOut.scale.set(1.20, 1.20, 1.40);
+      heartBack.add(heartBackOut);
+      wandGroup.add(heartBack);
+
+      // 受け皿と星をつなぐ台座パーツ
+      const starMountGeo = new THREE.CylinderGeometry(0.032, 0.044, 0.055, 16);
+      const starMount = new THREE.Mesh(starMountGeo, rimMat);
+      starMount.position.y = 0.432;
+      wandGroup.add(starMount);
+      const starMountOut = new THREE.Mesh(starMountGeo, outlineMat);
+      starMountOut.position.y = 0.432;
+      starMountOut.scale.set(1.22, 1.08, 1.22);
+      wandGroup.add(starMountOut);
+
+      // 受け皿に固定するスター宝石
+      const wandStarGroup = new THREE.Group();
+      wandStarGroup.position.set(0, 0.505, 0);
+      wandStarGroup.rotation.z = 0;
+      wandStarGroup.add(createFacetedStarJewel(outColor, 0.145));
+      wandGroup.add(wandStarGroup);
+
+      outfitGroup.add(wandGroup);
+
+      group.add(outfitGroup);
+    }
+  });
+
   return {
     register,
     has,

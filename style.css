@@ -1869,6 +1869,103 @@ button.ghost:active {
   color: #fff;
 }
 
+/* 衣装カード：まほうつかいパープル（★2 紫×オレンジ＋ゴールドの華やか仕様） */
+.printCard[data-outfit="mahoutsukaiPurple"] {
+  --card-accent: #7c3aed;
+  --card-accent2: #ff8a1f;
+  --card-light: #f6f0ff;
+  --card-dark: #36136b;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 240, 150, 0.86) 0%, rgba(255, 240, 150, 0) 24%),
+    radial-gradient(circle at 86% 84%, rgba(255, 158, 66, 0.72) 0%, rgba(255, 158, 66, 0) 30%),
+    radial-gradient(circle, rgba(255, 242, 166, 0.78) 0.42mm, transparent 0.56mm) 0 0 / 3.2mm 3.2mm,
+    linear-gradient(145deg, #ffe066 0%, #7c3aed 32%, #ff8a1f 74%, #ffe066 100%);
+  box-shadow:
+    inset 0 0 0 0.65mm #ffe875,
+    inset 0 0 0 1.15mm rgba(255, 255, 255, 0.95);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .printCardInner {
+  border: 0.55mm solid #fff4b8;
+  background:
+    radial-gradient(circle at 22% 16%, rgba(255, 245, 180, 0.45) 0%, rgba(255, 245, 180, 0) 26%),
+    radial-gradient(circle at 82% 76%, rgba(255, 146, 43, 0.48) 0%, rgba(255, 146, 43, 0) 36%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 232, 128, 0.22) 0 0.35mm,
+      transparent 0.35mm 3.4mm
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.20) 0 0.35mm,
+      transparent 0.35mm 3.4mm
+    ),
+    linear-gradient(155deg, #5d29c4 0%, #8e44eb 56%, #ff851b 100%);
+  box-shadow: inset 0 0 4mm rgba(255, 236, 138, 0.34);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardRarity {
+  border-color: #fff6b8;
+  background: linear-gradient(90deg, #6b32c8 0%, #ff8a1f 100%);
+  color: #fff07a;
+  box-shadow: 0 0 0 0.25mm rgba(255, 224, 96, 0.85);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardHeader {
+  border: 0.5mm solid #fff6c2;
+  background: linear-gradient(90deg, #6b32c8 0%, #9b4deb 55%, #ff8a1f 100%);
+  box-shadow:
+    inset 0 0.55mm 0 rgba(255, 255, 255, 0.7),
+    0 0 0 0.28mm #ffd952,
+    0 0.6mm 0 #36136b;
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardHeaderStar {
+  color: #ffe859;
+  font-size: 7.8pt;
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .drawArea {
+  border: 0.6mm solid #fff6c9;
+  box-shadow:
+    inset 0 0 0 0.55mm #7c3aed,
+    inset 0 0 0 1.05mm #ffd952,
+    0 0.65mm 0 rgba(54, 19, 107, 0.30);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardNamePill {
+  border-color: #fff4bc;
+  background: linear-gradient(180deg, #ff9933 0%, #7c3aed 100%);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardPowerPill {
+  border-color: #fff6c2;
+  background: linear-gradient(180deg, #fff08c 0%, #ff9d1c 100%);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .cardLogoBadge {
+  border-color: #fff2a8;
+  background: linear-gradient(90deg, #36136b 0%, #ff8a1f 100%);
+}
+
+.printCard[data-outfit="mahoutsukaiPurple"] .markerBox {
+  border-color: #fff4bc;
+  box-shadow:
+    0 0 0 0.45mm #7c3aed,
+    0 0 0 0.8mm #ffd952,
+    0 0.65mm 0 #36136b;
+}
+
+.charConfirmOverlay[data-outfit="mahoutsukaiPurple"] .confirmCostumeBadge {
+  background: linear-gradient(90deg, #6b32c8 0%, #9b4deb 55%, #ff8a1f 100%);
+  border-color: #fff6c2;
+  box-shadow:
+    0 0 0 2.5px #ffd452,
+    0 0 14px rgba(155, 77, 235, 0.48),
+    0 6px 14px rgba(54, 19, 107, 0.38);
+  color: #fff;
+}
+
 @page {
   size: A4 portrait;
   margin: 5mm;
