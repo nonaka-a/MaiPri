@@ -206,6 +206,21 @@ window.CardData = (() => {
       cardLight: '#fff5ee',
       cardDark: '#3a1808',
       ringColor: 0xff85c0
+    },
+    {
+      id: 15,
+      cardNo: 'CS-006',
+      type: 'costume',
+      costumeName: 'キラキラジュエリー',
+      rarity: 3,
+      kirakiraPower: 1200,
+      outfitKey: 'kirakiraJewelry',
+      markerCode: ['1100', '1110', '0101', '1001'],
+      cardAccent: '#82d926',
+      cardAccent2: '#2cb8ff',
+      cardLight: '#f4ffeb',
+      cardDark: '#1d4f16',
+      ringColor: 0x9fe62e
     }
   ];
 

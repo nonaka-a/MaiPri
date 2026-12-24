@@ -1369,6 +1369,320 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createFacetedPolygonJewel({
+    basePts,
+    tableScale = 0.54,
+    tableZ = 0.038,
+    girdleZ = 0.008,
+    backZ = -0.016,
+    baseColor = 0xff4fa3,
+    edgeRadius = 0.0028,
+    outColor = 0x240b09,
+    sparkleSize = 0.015,
+    extraEdges = null
+  }) {
+    const jewel = new THREE.Group();
+    const n = basePts.length;
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < n; i++) {
+      cx += basePts[i][0];
+      cy += basePts[i][1];
+    }
+    cx /= n;
+    cy /= n;
+
+    const outer = basePts.map(([x, y]) => new THREE.Vector3(x, y, girdleZ));
+    const back = basePts.map(([x, y]) => new THREE.Vector3(x, y, backZ));
+    const inner = basePts.map(([x, y]) => new THREE.Vector3(
+      cx + (x - cx) * tableScale,
+      cy + (y - cy) * tableScale,
+      tableZ
+    ));
+    const tableCenter = new THREE.Vector3(cx, cy, tableZ);
+    const backCenter = new THREE.Vector3(cx, cy, backZ);
+
+    const midCol = new THREE.Color(baseColor);
+    const lightCol = midCol.clone().lerp(new THREE.Color(0xffffff), 0.56);
+    const darkCol = midCol.clone().lerp(new THREE.Color(0x000000), 0.36);
+    const sideCol = midCol.clone().lerp(new THREE.Color(0x000000), 0.44);
+    const backCol = midCol.clone().lerp(new THREE.Color(0x000000), 0.54);
+    const edgeCol = midCol.clone().lerp(new THREE.Color(0x000000), 0.58);
+
+    const positions = [];
+    const colors = [];
+    const workCol = new THREE.Color();
+
+    const pushTri = (a, b, c, col) => {
+      positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      for (let k = 0; k < 3; k++) {
+        colors.push(col.r, col.g, col.b);
+      }
+    };
+
+    const pushQuad = (a, b, c, d, col) => {
+      pushTri(a, b, c, col);
+      pushTri(a, c, d, col);
+    };
+
+    for (let i = 0; i < n; i++) {
+      const next = (i + 1) % n;
+      const mx = (basePts[i][0] + basePts[next][0]) * 0.5 - cx;
+      const my = (basePts[i][1] + basePts[next][1]) * 0.5 - cy;
+      const mLen = Math.max(1e-5, Math.hypot(mx, my));
+      const shade = ((mx / mLen) * -0.65 + (my / mLen) * 0.76) * 0.5 + 0.5;
+
+      if (shade >= 0.5) {
+        workCol.copy(midCol).lerp(lightCol, (shade - 0.5) * 1.9);
+      } else {
+        workCol.copy(darkCol).lerp(midCol, shade * 1.9);
+      }
+      const facetCol = workCol.clone();
+
+      workCol.copy(midCol).lerp(lightCol, shade * 0.42);
+      const tableCol = workCol.clone();
+
+      pushTri(tableCenter, inner[i], inner[next], tableCol);
+      pushQuad(outer[i], outer[next], inner[next], inner[i], facetCol);
+      pushQuad(back[i], back[next], outer[next], outer[i], sideCol);
+      pushTri(backCenter, back[next], back[i], backCol);
+    }
+
+    const gemGeo = new THREE.BufferGeometry();
+    gemGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    gemGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    gemGeo.computeVertexNormals();
+    jewel.add(new THREE.Mesh(gemGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+
+    const gemOut = new THREE.Mesh(gemGeo, new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide }));
+    gemOut.scale.set(1.12, 1.12, 1.24);
+    jewel.add(gemOut);
+
+    // 角エッジラインを1ジオメトリへ統合
+    const barPositions = [];
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const dir = new THREE.Vector3();
+    const mid = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const unitScale = new THREE.Vector3(1, 1, 1);
+    const mat4 = new THREE.Matrix4();
+
+    const addBar = (p1, p2, r = edgeRadius, zBias = 0.0018) => {
+      dir.subVectors(p2, p1);
+      const len = dir.length();
+      if (len < 1e-5) return;
+      mid.addVectors(p1, p2).multiplyScalar(0.5);
+      mid.z += zBias;
+      quat.setFromUnitVectors(upAxis, dir.normalize());
+      mat4.compose(mid, quat, unitScale);
+      const cyl = new THREE.CylinderGeometry(r, r, len, 5);
+      const nonIdx = cyl.toNonIndexed();
+      nonIdx.applyMatrix4(mat4);
+      const pa = nonIdx.attributes.position;
+      for (let k = 0; k < pa.count; k++) {
+        barPositions.push(pa.getX(k), pa.getY(k), pa.getZ(k));
+      }
+      cyl.dispose();
+      nonIdx.dispose();
+    };
+
+    for (let i = 0; i < n; i++) {
+      const next = (i + 1) % n;
+      addBar(inner[i], inner[next], edgeRadius, 0.0018);
+      addBar(inner[i], outer[i], edgeRadius * 0.92, 0.0018);
+      addBar(outer[i], outer[next], edgeRadius * 0.88, 0.0012);
+    }
+
+    if (Array.isArray(extraEdges)) {
+      for (let i = 0; i < extraEdges.length; i++) {
+        const [a, b] = extraEdges[i];
+        addBar(a, b, edgeRadius * 0.95, 0.0022);
+      }
+    }
+
+    const edgeGeo = new THREE.BufferGeometry();
+    edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(barPositions, 3));
+    jewel.add(new THREE.Mesh(edgeGeo, new THREE.MeshBasicMaterial({ color: edgeCol })));
+
+    // 白ツヤ（4芒星）
+    if (sparkleSize > 0) {
+      const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const sp = new THREE.Mesh(new THREE.ShapeGeometry(createFourPointSparkleShape(sparkleSize)), shineMat);
+      sp.position.set(cx - sparkleSize * 0.85, cy + sparkleSize * 0.72, tableZ + 0.003);
+      jewel.add(sp);
+    }
+
+    return jewel;
+  }
+
+  function buildSmallJewelPoints(kind) {
+    if (kind === 'heart') {
+      const s = 0.082;
+      return [
+        [0.00 * s,  0.40 * s],
+        [-0.50 * s, 0.88 * s],
+        [-0.98 * s, 0.28 * s],
+        [-0.58 * s, -0.34 * s],
+        [0.00 * s, -0.96 * s],
+        [0.58 * s, -0.34 * s],
+        [0.98 * s,  0.28 * s],
+        [0.50 * s,  0.88 * s]
+      ];
+    }
+    if (kind === 'star') {
+      const pts = [];
+      const outerR = 0.085;
+      const innerR = 0.042;
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / 5 + Math.PI / 2;
+        pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      return pts;
+    }
+    if (kind === 'emerald') {
+      return [
+        [-0.042,  0.079],
+        [-0.065,  0.051],
+        [-0.065, -0.051],
+        [-0.042, -0.079],
+        [ 0.042, -0.079],
+        [ 0.065, -0.051],
+        [ 0.065,  0.051],
+        [ 0.042,  0.079]
+      ];
+    }
+    // diamond（ひし形）
+    return [
+      [ 0.000,  0.085],
+      [-0.064,  0.000],
+      [ 0.000, -0.085],
+      [ 0.064,  0.000]
+    ];
+  }
+
+  function createFlatRingGeometry(innerR, outerR, depth, bevel = 0.014) {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth,
+      bevelEnabled: bevel > 0,
+      bevelThickness: bevel,
+      bevelSize: bevel * 0.85,
+      bevelSegments: 2,
+      curveSegments: 48
+    });
+    geo.translate(0, 0, -depth * 0.5);
+    return geo;
+  }
+
+  // no06: キラキラジュエリー
+  register('kirakiraJewelry', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+      const outColor = 0x240b09;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 1. 縦にかかる黄緑のリング
+      const ringGroup = new THREE.Group();
+      const ringGeo = createFlatRingGeometry(0.67, 0.86, 0.064, 0.014);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x9fe62e });
+      ringGroup.add(new THREE.Mesh(ringGeo, ringMat));
+
+      const ringOutGeo = createFlatRingGeometry(0.648, 0.884, 0.096, 0.014);
+      ringGroup.add(new THREE.Mesh(ringOutGeo, outlineMat));
+
+      // 2. リングに埋め込むカラフルな角ばった宝石（ハート・星・ひし形・エメラルド・表裏両面）
+      const gemLayout = [
+        { deg: 0,   kind: 'heart',   color: 0xff4791, upright: true },
+        { deg: 36,  kind: 'star',    color: 0xffe033, upright: true },
+        { deg: 72,  kind: 'diamond', color: 0x38d9ff, upright: false },
+        { deg: 108, kind: 'emerald', color: 0xff8c24, upright: false },
+        { deg: 144, kind: 'heart',   color: 0xa855f7, upright: true },
+        { deg: 180, kind: 'star',    color: 0x2575fc, upright: true },
+        { deg: 216, kind: 'emerald', color: 0xff4d4d, upright: false },
+        { deg: 252, kind: 'diamond', color: 0xbff4ff, upright: false },
+        { deg: 288, kind: 'heart',   color: 0xffb703, upright: true },
+        { deg: 324, kind: 'star',    color: 0xff7ec8, upright: true }
+      ];
+
+      const gemOrbitR = 0.765;
+      for (let i = 0; i < gemLayout.length; i++) {
+        const spec = gemLayout[i];
+        const rad = (spec.deg * Math.PI) / 180;
+        const gx = Math.sin(rad) * gemOrbitR;
+        const gy = Math.cos(rad) * gemOrbitR;
+        const rotZ = spec.upright ? -Math.sin(rad) * 0.22 : -rad;
+        const pts = buildSmallJewelPoints(spec.kind);
+        const jewelOpts = {
+          basePts: pts,
+          tableScale: 0.56,
+          tableZ: 0.034,
+          girdleZ: 0.008,
+          backZ: -0.012,
+          baseColor: spec.color,
+          edgeRadius: 0.0024,
+          outColor,
+          sparkleSize: 0.013
+        };
+
+        const frontHolder = new THREE.Group();
+        frontHolder.position.set(gx, gy, 0.044);
+        frontHolder.rotation.z = rotZ;
+        frontHolder.add(createFacetedPolygonJewel(jewelOpts));
+        ringGroup.add(frontHolder);
+
+        const backHolder = new THREE.Group();
+        backHolder.position.set(gx, gy, -0.044);
+        backHolder.rotation.set(0, Math.PI, -rotZ);
+        backHolder.add(createFacetedPolygonJewel(jewelOpts));
+        ringGroup.add(backHolder);
+      }
+
+      outfitGroup.add(ringGroup);
+
+      // 3. 胸元の青いダイヤ（スタークールのハートと同程度のサイズ）
+      const chestJewelGroup = new THREE.Group();
+      chestJewelGroup.position.set(0, -0.375, 0.545);
+      chestJewelGroup.rotation.x = 0.42;
+      chestJewelGroup.scale.set(1, 1, 0.85);
+
+      const diamondPts = [
+        [-0.088,  0.122],
+        [-0.146,  0.042],
+        [-0.068, -0.048],
+        [ 0.000, -0.136],
+        [ 0.068, -0.048],
+        [ 0.146,  0.042],
+        [ 0.088,  0.122],
+        [ 0.000,  0.122]
+      ];
+      const chestDiamond = createFacetedPolygonJewel({
+        basePts: diamondPts,
+        tableScale: 0.55,
+        tableZ: 0.082,
+        girdleZ: 0.016,
+        backZ: -0.042,
+        baseColor: 0x2299ff,
+        edgeRadius: 0.0040,
+        outColor,
+        sparkleSize: 0.026,
+        extraEdges: [
+          [new THREE.Vector3(-0.080, 0.036, 0.082), new THREE.Vector3(0.080, 0.036, 0.082)],
+          [new THREE.Vector3(-0.048, 0.036, 0.082), new THREE.Vector3(0.000, -0.072, 0.082)],
+          [new THREE.Vector3( 0.048, 0.036, 0.082), new THREE.Vector3(0.000, -0.072, 0.082)]
+        ]
+      });
+      chestJewelGroup.add(chestDiamond);
+      outfitGroup.add(chestJewelGroup);
+
+      group.add(outfitGroup);
+    }
+  });
+
   return {
     register,
     has,
