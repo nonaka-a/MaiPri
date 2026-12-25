@@ -2609,6 +2609,176 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createCrossStarMesh(starGeo, fillMat, outlineMat, coreGeo, coreMat) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(starGeo, fillMat));
+
+    const out = new THREE.Mesh(starGeo, outlineMat);
+    out.scale.set(1.14, 1.14, 1.38);
+    g.add(out);
+
+    // 表裏両面の中央に白い丸ハイライト
+    const frontCore = new THREE.Mesh(coreGeo, coreMat);
+    frontCore.position.set(0, 0, 0.036);
+    g.add(frontCore);
+
+    const backCore = new THREE.Mesh(coreGeo, coreMat);
+    backCore.position.set(0, 0, -0.036);
+    backCore.rotation.y = Math.PI;
+    g.add(backCore);
+
+    return g;
+  }
+
+  // no10: マイプリ天使
+  register('maipriTenshi', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+      const outColor = 0x240b09;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 1. 頭上の光輪（アウトラインなしの柔らかい発光ゴールド3層トーラス）
+      const haloBaseY = 0.78;
+      const haloGroup = new THREE.Group();
+      haloGroup.position.set(0, haloBaseY, 0);
+
+      const haloCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff39e });
+      const haloCore = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 16, 48), haloCoreMat);
+      haloCore.rotation.x = Math.PI * 0.5;
+      haloGroup.add(haloCore);
+
+      const haloGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xffe055,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false
+      });
+      const haloGlow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.062, 16, 48), haloGlowMat);
+      haloGlow.rotation.x = Math.PI * 0.5;
+      haloGroup.add(haloGlow);
+
+      const haloAuraMat = new THREE.MeshBasicMaterial({
+        color: 0xfff8c4,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const haloAura = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.098, 14, 40), haloAuraMat);
+      haloAura.rotation.x = Math.PI * 0.5;
+      haloGroup.add(haloAura);
+
+      outfitGroup.add(haloGroup);
+
+      // 2. 対角4箇所の浮遊パーツ（左上・右下＝ピンクハート、右上・左下＝黄色い十字星）
+      const heartGeo = createSimpleHeartGeometry(0.0095, 0.040);
+      const heartMat = new THREE.MeshBasicMaterial({ color: 0xff70b6 });
+      const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const shineGeo = new THREE.CircleGeometry(0.022, 12);
+
+      const crossShape = createFourPointSparkleShape(0.205);
+      const crossGeo = new THREE.ExtrudeGeometry(crossShape, {
+        depth: 0.036,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.010,
+        bevelSegments: 2,
+        curveSegments: 8
+      });
+      crossGeo.translate(0, 0, -0.018);
+      const crossMat = new THREE.MeshBasicMaterial({ color: 0xffe44d });
+      const crossCoreGeo = new THREE.CircleGeometry(0.040, 16);
+
+      const floaters = [];
+      const addFloater = (mesh, pos, rot, scale, bobAmp, bobSpeed, swayAmp, phase) => {
+        const holder = new THREE.Group();
+        holder.position.set(pos[0], pos[1], pos[2]);
+        holder.rotation.set(rot[0], rot[1], rot[2]);
+        holder.scale.setScalar(scale);
+        holder.add(mesh);
+        outfitGroup.add(holder);
+        floaters.push({
+          holder,
+          baseY: pos[1],
+          baseRotZ: rot[2],
+          baseRotY: rot[1],
+          bobAmp,
+          bobSpeed,
+          swayAmp,
+          phase
+        });
+      };
+
+      // 左上：ピンクのハート
+      addFloater(
+        createFloatingCuteHeartMesh(heartGeo, heartMat, outlineMat, shineMat, shineGeo),
+        [-0.78, 0.50, 0.15],
+        [0.04, 0.16, 0.20],
+        0.88,
+        0.044,
+        2.3,
+        0.10,
+        0.0
+      );
+
+      // 右下：ピンクのハート
+      addFloater(
+        createFloatingCuteHeartMesh(heartGeo, heartMat, outlineMat, shineMat, shineGeo),
+        [0.78, -0.32, 0.15],
+        [0.04, -0.16, -0.18],
+        0.86,
+        0.040,
+        2.1,
+        0.09,
+        1.6
+      );
+
+      // 右上：黄色い十字星（4芒星）
+      addFloater(
+        createCrossStarMesh(crossGeo, crossMat, outlineMat, crossCoreGeo, shineMat),
+        [0.80, 0.48, 0.16],
+        [0.03, -0.15, -0.16],
+        0.94,
+        0.046,
+        2.5,
+        0.12,
+        0.8
+      );
+
+      // 左下：黄色い十字星（4芒星）
+      addFloater(
+        createCrossStarMesh(crossGeo, crossMat, outlineMat, crossCoreGeo, shineMat),
+        [-0.80, -0.34, 0.16],
+        [0.03, 0.15, 0.14],
+        0.92,
+        0.042,
+        2.2,
+        0.11,
+        2.8
+      );
+
+      group.add(outfitGroup);
+
+      return function updateMaipriTenshi(t) {
+        // 光輪の穏やかな浮遊・呼吸グロウ
+        haloGroup.position.y = haloBaseY + Math.sin(t * 2.1) * 0.032;
+        haloGroup.rotation.z = Math.sin(t * 1.4) * 0.045;
+        haloGroup.rotation.x = Math.cos(t * 1.1) * 0.035;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.0);
+        haloGlowMat.opacity = 0.28 + pulse * 0.16;
+        haloAuraMat.opacity = 0.11 + pulse * 0.10;
+
+        // 4隅のハート・十字星浮遊
+        for (let i = 0; i < floaters.length; i++) {
+          const item = floaters[i];
+          item.holder.position.y = item.baseY + Math.sin(t * item.bobSpeed + item.phase) * item.bobAmp;
+          item.holder.rotation.z = item.baseRotZ + Math.sin(t * (item.bobSpeed * 0.72) + item.phase) * item.swayAmp;
+          item.holder.rotation.y = item.baseRotY + Math.cos(t * (item.bobSpeed * 0.52) + item.phase) * (item.swayAmp * 0.9);
+        }
+      };
+    }
+  });
+
   return {
     register,
     has,

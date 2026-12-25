@@ -266,6 +266,21 @@ window.CardData = (() => {
       cardLight: '#fff0f6',
       cardDark: '#7a123c',
       ringColor: 0xff6ea8
+    },
+    {
+      id: 19,
+      cardNo: 'CS-010',
+      type: 'costume',
+      costumeName: 'マイプリ天使',
+      rarity: 3,
+      kirakiraPower: 1300,
+      outfitKey: 'maipriTenshi',
+      markerCode: ['1100', '1011', '1110', '1011'],
+      cardAccent: '#ffd452',
+      cardAccent2: '#ff85c0',
+      cardLight: '#fffbe8',
+      cardDark: '#2a5a96',
+      ringColor: 0xffe46b
     }
   ];
 
