@@ -1908,6 +1908,707 @@ window.MaimaiOutfits = (() => {
     }
   });
 
+  function createGoldRoundBuckleTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+
+    const outerGrad = ctx.createLinearGradient(0, 0, 0, size);
+    outerGrad.addColorStop(0, '#ffe866');
+    outerGrad.addColorStop(0.55, '#ffb703');
+    outerGrad.addColorStop(1, '#d97a00');
+    ctx.fillStyle = outerGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = '#fff599';
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.30, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#9c5200';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.30, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 12, cy - 14, 12, 8, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createEighthNoteMesh(fillMat, outlineMat, flagScale = 1.0) {
+    const note = new THREE.Group();
+
+    // 符頭（傾けたぷっくり楕円）
+    const headHolder = new THREE.Group();
+    headHolder.position.set(-0.075, -0.105, 0);
+    headHolder.rotation.z = 0.38;
+    headHolder.scale.set(1.22, 0.90, 0.64);
+    const headGeo = new THREE.SphereGeometry(0.088, 20, 16);
+    headHolder.add(new THREE.Mesh(headGeo, fillMat));
+    const headOut = new THREE.Mesh(headGeo, outlineMat);
+    headOut.scale.set(1.16, 1.20, 1.24);
+    headHolder.add(headOut);
+    note.add(headHolder);
+
+    // 符幹
+    const stemGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.31, 14);
+    const stem = new THREE.Mesh(stemGeo, fillMat);
+    stem.position.set(0.005, 0.055, 0);
+    note.add(stem);
+    const stemOutGeo = new THREE.CylinderGeometry(0.041, 0.041, 0.33, 14);
+    const stemOut = new THREE.Mesh(stemOutGeo, outlineMat);
+    stemOut.position.set(0.005, 0.055, 0);
+    note.add(stemOut);
+
+    // 符幹上端の丸みキャップ
+    const topCapGeo = new THREE.SphereGeometry(0.029, 12, 10);
+    const topCap = new THREE.Mesh(topCapGeo, fillMat);
+    topCap.position.set(0.005, 0.210, 0);
+    note.add(topCap);
+    const topCapOut = new THREE.Mesh(topCapGeo, outlineMat);
+    topCapOut.position.set(0.005, 0.210, 0);
+    topCapOut.scale.setScalar(1.42);
+    note.add(topCapOut);
+
+    // 旗（くるっと右下に垂れる立体チューブ）
+    const flagCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.005, 0.205, 0.002),
+      new THREE.Vector3(0.085 * flagScale, 0.165, 0.004),
+      new THREE.Vector3(0.145 * flagScale, 0.065, 0.005),
+      new THREE.Vector3(0.130 * flagScale, -0.040, 0.004),
+      new THREE.Vector3(0.168 * flagScale, -0.092, 0.002)
+    ]);
+    const flagGeo = new THREE.TubeGeometry(flagCurve, 22, 0.027, 10, false);
+    note.add(new THREE.Mesh(flagGeo, fillMat));
+    const flagOutGeo = new THREE.TubeGeometry(flagCurve, 22, 0.040, 10, false);
+    note.add(new THREE.Mesh(flagOutGeo, outlineMat));
+
+    const flagTipGeo = new THREE.SphereGeometry(0.027, 10, 10);
+    const flagTip = new THREE.Mesh(flagTipGeo, fillMat);
+    flagTip.position.set(0.168 * flagScale, -0.092, 0.002);
+    note.add(flagTip);
+    const flagTipOut = new THREE.Mesh(flagTipGeo, outlineMat);
+    flagTipOut.position.set(0.168 * flagScale, -0.092, 0.002);
+    flagTipOut.scale.setScalar(1.46);
+    note.add(flagTipOut);
+
+    return note;
+  }
+
+  function createDoubleEighthNoteMesh(fillMat, outlineMat) {
+    const note = new THREE.Group();
+    const headGeo = new THREE.SphereGeometry(0.072, 18, 14);
+    const stemGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.24, 12);
+    const stemOutGeo = new THREE.CylinderGeometry(0.034, 0.034, 0.26, 12);
+
+    const heads = [
+      { x: -0.105, y: -0.095, stemH: 0.245 },
+      { x:  0.075, y: -0.055, stemH: 0.245 }
+    ];
+    for (let i = 0; i < heads.length; i++) {
+      const h = heads[i];
+      const holder = new THREE.Group();
+      holder.position.set(h.x, h.y, 0);
+      holder.rotation.z = 0.36;
+      holder.scale.set(1.18, 0.88, 0.62);
+      holder.add(new THREE.Mesh(headGeo, fillMat));
+      const hOut = new THREE.Mesh(headGeo, outlineMat);
+      hOut.scale.set(1.18, 1.22, 1.26);
+      holder.add(hOut);
+      note.add(holder);
+
+      const sx = h.x + 0.058;
+      const sy = h.y + h.stemH * 0.5 + 0.005;
+      const stem = new THREE.Mesh(stemGeo, fillMat);
+      stem.position.set(sx, sy, 0);
+      note.add(stem);
+      const sOut = new THREE.Mesh(stemOutGeo, outlineMat);
+      sOut.position.set(sx, sy, 0);
+      note.add(sOut);
+    }
+
+    // 上端をつなぐ連桁
+    const beamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.047, 0.145, 0.003),
+      new THREE.Vector3(0.043, 0.165, 0.003),
+      new THREE.Vector3(0.133, 0.185, 0.003)
+    ]);
+    const beamGeo = new THREE.TubeGeometry(beamCurve, 10, 0.032, 10, false);
+    note.add(new THREE.Mesh(beamGeo, fillMat));
+    const beamOutGeo = new THREE.TubeGeometry(beamCurve, 10, 0.044, 10, false);
+    note.add(new THREE.Mesh(beamOutGeo, outlineMat));
+
+    const capGeo = new THREE.SphereGeometry(0.032, 10, 10);
+    [[-0.047, 0.145], [0.133, 0.185]].forEach(([cx, cy]) => {
+      const cap = new THREE.Mesh(capGeo, fillMat);
+      cap.position.set(cx, cy, 0.003);
+      note.add(cap);
+      const capOut = new THREE.Mesh(capGeo, outlineMat);
+      capOut.position.set(cx, cy, 0.003);
+      capOut.scale.setScalar(1.38);
+      note.add(capOut);
+    });
+
+    return note;
+  }
+
+  function createTrebleClefMesh(fillMat, outlineMat) {
+    const clef = new THREE.Group();
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.055, -0.235, 0.000),
+      new THREE.Vector3( 0.015, -0.260, 0.000),
+      new THREE.Vector3( 0.036, -0.185, 0.000),
+      new THREE.Vector3( 0.006,  0.025, 0.008),
+      new THREE.Vector3(-0.012,  0.220, 0.004),
+      new THREE.Vector3( 0.030,  0.290, 0.000),
+      new THREE.Vector3( 0.092,  0.238, -0.004),
+      new THREE.Vector3( 0.058,  0.140, -0.008),
+      new THREE.Vector3(-0.045,  0.060, -0.006),
+      new THREE.Vector3(-0.135, -0.022, 0.000),
+      new THREE.Vector3(-0.118, -0.132, 0.004),
+      new THREE.Vector3( 0.002, -0.162, 0.008),
+      new THREE.Vector3( 0.116, -0.105, 0.008),
+      new THREE.Vector3( 0.118, -0.005, 0.004),
+      new THREE.Vector3( 0.045,  0.048, 0.000),
+      new THREE.Vector3(-0.034,  0.022, -0.004),
+      new THREE.Vector3(-0.030, -0.042, -0.004),
+      new THREE.Vector3( 0.028, -0.056, 0.000)
+    ]);
+
+    const tubeGeo = new THREE.TubeGeometry(curve, 84, 0.026, 10, false);
+    clef.add(new THREE.Mesh(tubeGeo, fillMat));
+
+    const tubeOutGeo = new THREE.TubeGeometry(curve, 84, 0.039, 10, false);
+    clef.add(new THREE.Mesh(tubeOutGeo, outlineMat));
+
+    // 下端の丸い玉
+    const dotGeo = new THREE.SphereGeometry(0.044, 14, 12);
+    const dot = new THREE.Mesh(dotGeo, fillMat);
+    dot.position.set(-0.058, -0.230, 0.000);
+    clef.add(dot);
+    const dotOut = new THREE.Mesh(dotGeo, outlineMat);
+    dotOut.position.set(-0.058, -0.230, 0.000);
+    dotOut.scale.setScalar(1.28);
+    clef.add(dotOut);
+
+    // 内側巻き終わりの丸キャップ
+    const endCapGeo = new THREE.SphereGeometry(0.027, 10, 10);
+    const endCap = new THREE.Mesh(endCapGeo, fillMat);
+    endCap.position.set(0.028, -0.056, 0.000);
+    clef.add(endCap);
+    const endCapOut = new THREE.Mesh(endCapGeo, outlineMat);
+    endCapOut.position.set(0.028, -0.056, 0.000);
+    endCapOut.scale.setScalar(1.44);
+    clef.add(endCapOut);
+
+    return clef;
+  }
+
+  // no08: キラキラメロディ
+  register('kirakiraMelody', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+      const outColor = 0x240b09;
+      const outlineMat = new THREE.MeshBasicMaterial({ color: outColor, side: THREE.BackSide });
+
+      // 1. お腹の黄色い水平ベルト（口の下端 y ≈ -0.243 を避けて配置）
+      const beltY = -0.335;
+      const bandR = 0.528;
+      const bandGeo = new THREE.TorusGeometry(bandR, 0.044, 16, 64);
+      const bandMat = new THREE.MeshBasicMaterial({ color: 0xffe033 });
+      const bandMesh = new THREE.Mesh(bandGeo, bandMat);
+      bandMesh.position.y = beltY;
+      bandMesh.rotation.x = Math.PI * 0.5;
+      outfitGroup.add(bandMesh);
+
+      const bandOutGeo = new THREE.TorusGeometry(bandR, 0.062, 16, 64);
+      const bandOut = new THREE.Mesh(bandOutGeo, outlineMat);
+      bandOut.position.y = beltY;
+      bandOut.rotation.x = Math.PI * 0.5;
+      outfitGroup.add(bandOut);
+
+      // ベルト中央の丸いバックル飾り（親Groupで扁平化・位置調整）
+      const buckleGroup = new THREE.Group();
+      buckleGroup.position.set(0, beltY, 0.562);
+      buckleGroup.rotation.x = 0.22;
+      buckleGroup.scale.set(1, 1, 0.58);
+
+      const buckleTex = createGoldRoundBuckleTexture();
+      const buckleGeo = new THREE.SphereGeometry(0.092, 22, 20);
+      const buckleMesh = new THREE.Mesh(buckleGeo, new THREE.MeshBasicMaterial({ map: buckleTex }));
+      buckleMesh.rotation.y = -Math.PI * 0.5;
+      buckleGroup.add(buckleMesh);
+
+      const buckleOut = new THREE.Mesh(buckleGeo, outlineMat);
+      buckleOut.scale.setScalar(1.20);
+      buckleGroup.add(buckleOut);
+      outfitGroup.add(buckleGroup);
+
+      // 2. 周囲に浮かぶ立体音符・ト音記号
+      const pinkNoteMat = new THREE.MeshBasicMaterial({ color: 0xff62b2 });
+      const blueNoteMat = new THREE.MeshBasicMaterial({ color: 0x3ec8ff });
+
+      const floaters = [];
+      const addFloater = (mesh, pos, rot, scale, bobAmp, bobSpeed, swayAmp, phase) => {
+        const holder = new THREE.Group();
+        holder.position.set(pos[0], pos[1], pos[2]);
+        holder.rotation.set(rot[0], rot[1], rot[2]);
+        holder.scale.setScalar(scale);
+        holder.add(mesh);
+        outfitGroup.add(holder);
+        floaters.push({
+          holder,
+          baseY: pos[1],
+          baseRotZ: rot[2],
+          baseRotY: rot[1],
+          bobAmp,
+          bobSpeed,
+          swayAmp,
+          phase
+        });
+      };
+
+      // 右上：大きいピンクの八分音符（♪）
+      addFloater(
+        createEighthNoteMesh(pinkNoteMat, outlineMat, 1.05),
+        [0.81, 0.50, 0.16],
+        [0.04, -0.14, -0.16],
+        0.98,
+        0.048,
+        2.3,
+        0.10,
+        0.0
+      );
+
+      // 左下：大きい水色のト音記号（𝄞）（床リング y=-0.62 より上に浮かせる）
+      addFloater(
+        createTrebleClefMesh(blueNoteMat, outlineMat),
+        [-0.79, -0.26, 0.18],
+        [0.02, 0.14, 0.10],
+        1.02,
+        0.042,
+        1.9,
+        0.08,
+        1.4
+      );
+
+      // 左上（反対側）：小さい水色の八分音符（♪）
+      addFloater(
+        createEighthNoteMesh(blueNoteMat, outlineMat, 0.96),
+        [-0.77, 0.50, 0.14],
+        [0.04, 0.16, 0.16],
+        0.64,
+        0.052,
+        2.7,
+        0.12,
+        2.6
+      );
+
+      // 右下（反対側）：小さいピンクの二連八分音符（♫）
+      addFloater(
+        createDoubleEighthNoteMesh(pinkNoteMat, outlineMat),
+        [0.79, -0.29, 0.16],
+        [0.02, -0.16, -0.10],
+        0.66,
+        0.044,
+        2.5,
+        0.11,
+        4.0
+      );
+
+      group.add(outfitGroup);
+
+      return function updateKirakiraMelody(t) {
+        for (let i = 0; i < floaters.length; i++) {
+          const item = floaters[i];
+          item.holder.position.y = item.baseY + Math.sin(t * item.bobSpeed + item.phase) * item.bobAmp;
+          item.holder.rotation.z = item.baseRotZ + Math.sin(t * (item.bobSpeed * 0.72) + item.phase) * item.swayAmp;
+          item.holder.rotation.y = item.baseRotY + Math.cos(t * (item.bobSpeed * 0.54) + item.phase) * (item.swayAmp * 0.9);
+        }
+      };
+    }
+  });
+
+  function drawHeartBuddyHalfBase(ctx, offsetX) {
+    ctx.fillStyle = '#f4538a';
+    ctx.fillRect(offsetX, 0, 512, 512);
+
+    ctx.fillStyle = '#d62c6d';
+    ctx.beginPath();
+    ctx.moveTo(offsetX, 340);
+    ctx.quadraticCurveTo(offsetX + 256, 445, offsetX + 512, 340);
+    ctx.lineTo(offsetX + 512, 512);
+    ctx.lineTo(offsetX, 512);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 198, 224, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(offsetX + 150, 148, 56, 26, -0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawHeartBuddyTexture(ctx, texture, expr, blinking) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.scale(ctx.canvas.width / 1024, ctx.canvas.height / 512);
+
+    drawHeartBuddyHalfBase(ctx, 0);
+    drawHeartBuddyHalfBase(ctx, 512);
+
+    const cx = 256;
+    const cy = 256;
+    const eyeY = cy - 18;
+    const eyeOffX = 60;
+
+    ctx.fillStyle = 'rgba(255, 180, 206, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 88, cy + 20, 22, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 88, cy + 20, 22, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const drawOpenEye = (ex, ey, r = 20) => {
+      ctx.fillStyle = '#3b0c1b';
+      ctx.beginPath();
+      ctx.arc(ex, ey, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 6, ey - 7, r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const drawHappyArc = (ex, ey) => {
+      ctx.strokeStyle = '#3b0c1b';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, ey + 6, 17, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    };
+
+    const drawClosedBlink = (ex, ey) => {
+      ctx.strokeStyle = '#3b0c1b';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex - 16, ey + 2);
+      ctx.quadraticCurveTo(ex, ey + 10, ex + 16, ey + 2);
+      ctx.stroke();
+    };
+
+    if (blinking) {
+      drawClosedBlink(cx - eyeOffX, eyeY);
+      drawClosedBlink(cx + eyeOffX, eyeY);
+    } else if (expr === 'happy') {
+      drawHappyArc(cx - eyeOffX, eyeY);
+      drawHappyArc(cx + eyeOffX, eyeY);
+    } else if (expr === 'wink') {
+      drawOpenEye(cx - eyeOffX, eyeY, 20);
+      drawHappyArc(cx + eyeOffX, eyeY);
+    } else {
+      drawOpenEye(cx - eyeOffX, eyeY, 20);
+      drawOpenEye(cx + eyeOffX, eyeY, 20);
+    }
+
+    const mouthY = cy + 24;
+    ctx.strokeStyle = '#3b0c1b';
+    ctx.lineWidth = 9;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    const mw = expr === 'happy' ? 60 : 52;
+    const mh = expr === 'happy' ? 42 : 34;
+    ctx.fillStyle = '#d93829';
+    ctx.beginPath();
+    ctx.moveTo(cx - mw, mouthY);
+    ctx.quadraticCurveTo(cx, mouthY + 12, cx + mw, mouthY);
+    ctx.quadraticCurveTo(cx + mw * 0.72, mouthY + mh * 1.9, cx, mouthY + mh * 1.9);
+    ctx.quadraticCurveTo(cx - mw * 0.72, mouthY + mh * 1.9, cx - mw, mouthY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+    texture.needsUpdate = true;
+  }
+
+  function createHeartBuddyMini() {
+    const root = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.78);
+    heartShape.bezierCurveTo(-0.18, -0.64, -0.82, -0.22, -0.82, 0.30);
+    heartShape.bezierCurveTo(-0.82, 0.72, -0.34, 0.84, 0, 0.44);
+    heartShape.bezierCurveTo(0.34, 0.84, 0.82, 0.72, 0.82, 0.30);
+    heartShape.bezierCurveTo(0.82, -0.22, 0.18, -0.64, 0, -0.78);
+
+    const rawGeo = new THREE.ExtrudeGeometry(heartShape, {
+      depth: 0.04,
+      bevelEnabled: true,
+      bevelThickness: 0.58,
+      bevelSize: 0.24,
+      bevelSegments: 10,
+      curveSegments: 28
+    });
+    rawGeo.center();
+    rawGeo.computeBoundingBox();
+
+    const size = new THREE.Vector3();
+    rawGeo.boundingBox.getSize(size);
+    const minY = rawGeo.boundingBox.min.y;
+    const maxY = rawGeo.boundingBox.max.y;
+    const heightRange = maxY - minY || 1;
+    const span = Math.max(size.x, size.y) * 1.04;
+
+    const rawPos = rawGeo.attributes.position;
+    for (let i = 0; i < rawPos.count; i++) {
+      const y = rawPos.getY(i);
+      const z = rawPos.getZ(i);
+      const t = Math.max(0, Math.min(1, (y - minY) / heightRange));
+      const zScale = 0.08 + 1.06 * Math.sin(t * Math.PI * 0.56);
+      rawPos.setZ(i, z * zScale);
+    }
+
+    const heartGeo = rawGeo.toNonIndexed();
+    rawGeo.dispose();
+    heartGeo.computeVertexNormals();
+    const posAttr = heartGeo.attributes.position;
+    const uvArray = new Float32Array(posAttr.count * 2);
+
+    for (let i = 0; i < posAttr.count; i += 3) {
+      const z0 = posAttr.getZ(i);
+      const z1 = posAttr.getZ(i + 1);
+      const z2 = posAttr.getZ(i + 2);
+      const isFront = (z0 + z1 + z2) / 3 >= 0;
+
+      for (let k = 0; k < 3; k++) {
+        const idx = i + k;
+        const vx = posAttr.getX(idx);
+        const vy = posAttr.getY(idx);
+        const u = isFront
+          ? 0.25 + (vx / span) * 0.46
+          : 0.75 + (-vx / span) * 0.46;
+        const v = 0.5 + (vy / span) * 0.92;
+        uvArray[idx * 2] = u;
+        uvArray[idx * 2 + 1] = v;
+      }
+    }
+    heartGeo.setAttribute('uv', new THREE.BufferAttribute(uvArray, 2));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+
+    drawHeartBuddyTexture(ctx, texture, 'happy', false);
+
+    const heartMat = new THREE.MeshBasicMaterial({ map: texture });
+    const outlineMat = new THREE.MeshBasicMaterial({
+      color: 0x450b20,
+      side: THREE.BackSide
+    });
+
+    bodyGroup.add(new THREE.Mesh(heartGeo, heartMat));
+    const heartOutline = new THREE.Mesh(heartGeo, outlineMat);
+    heartOutline.scale.set(1.075, 1.075, 1.09);
+    bodyGroup.add(heartOutline);
+
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, -0.02);
+    wingShape.bezierCurveTo(-0.18, 0.08, -0.45, 0.36, -0.78, 0.34);
+    wingShape.bezierCurveTo(-0.98, 0.32, -1.04, 0.14, -0.84, 0.04);
+    wingShape.bezierCurveTo(-0.96, -0.02, -0.94, -0.18, -0.72, -0.20);
+    wingShape.bezierCurveTo(-0.82, -0.28, -0.74, -0.44, -0.46, -0.34);
+    wingShape.bezierCurveTo(-0.26, -0.26, -0.10, -0.14, 0, -0.12);
+    wingShape.closePath();
+
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+      depth: 0.08,
+      bevelEnabled: true,
+      bevelThickness: 0.05,
+      bevelSize: 0.04,
+      bevelSegments: 3,
+      curveSegments: 16
+    });
+    wingGeo.translate(0, 0, -0.04);
+
+    const wingMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const leftWingPivot = new THREE.Group();
+    leftWingPivot.position.set(-0.22, -0.02, -0.35);
+    leftWingPivot.add(new THREE.Mesh(wingGeo, wingMat));
+    const leftWingOutline = new THREE.Mesh(wingGeo, outlineMat);
+    leftWingOutline.scale.set(1.09, 1.09, 1.25);
+    leftWingPivot.add(leftWingOutline);
+    bodyGroup.add(leftWingPivot);
+
+    const rightWingPivot = new THREE.Group();
+    rightWingPivot.position.set(0.22, -0.02, -0.35);
+    rightWingPivot.scale.x = -1;
+    rightWingPivot.add(new THREE.Mesh(wingGeo, wingMat));
+    const rightWingOutline = new THREE.Mesh(wingGeo, outlineMat);
+    rightWingOutline.scale.set(1.09, 1.09, 1.25);
+    rightWingPivot.add(rightWingOutline);
+    bodyGroup.add(rightWingPivot);
+
+    return {
+      root,
+      bodyGroup,
+      leftWingPivot,
+      rightWingPivot,
+      ctx,
+      texture
+    };
+  }
+
+  function createFloatingCuteHeartMesh(heartGeo, fillMat, outlineMat, shineMat, shineGeo) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(heartGeo, fillMat));
+    const out = new THREE.Mesh(heartGeo, outlineMat);
+    out.scale.set(1.16, 1.16, 1.38);
+    g.add(out);
+
+    // 表裏両面に小さなツヤハイライト
+    const frontShine = new THREE.Mesh(shineGeo, shineMat);
+    frontShine.position.set(-0.048, 0.048, 0.036);
+    frontShine.rotation.z = -0.35;
+    g.add(frontShine);
+
+    const backShine = new THREE.Mesh(shineGeo, shineMat);
+    backShine.position.set(0.048, 0.048, -0.036);
+    backShine.rotation.set(0, Math.PI, -0.35);
+    g.add(backShine);
+
+    return g;
+  }
+
+  // no09: ハートキュート（ハートちゃんコラボ）
+  register('heartCute', {
+    build(group) {
+      const outfitGroup = new THREE.Group();
+
+      // 1. コラボキャラ「ハートちゃん」（まいまいと同サイズで右横に浮遊）
+      const buddy = createHeartBuddyMini();
+      const buddyBaseX = 1.36;
+      const buddyBaseY = 0.04;
+      const buddyBaseZ = 0.06;
+      const buddyBaseYaw = -0.24;
+      buddy.root.position.set(buddyBaseX, buddyBaseY, buddyBaseZ);
+      buddy.root.rotation.y = buddyBaseYaw;
+      buddy.root.scale.setScalar(0.56);
+      outfitGroup.add(buddy.root);
+
+      let buddyExpr = 'happy';
+      let buddyMoodTimer = 2.6;
+      let buddyBlinkTimer = 2.1;
+      let buddyBlinking = false;
+
+      // 2. まいまい周囲に浮遊するピンクのハート（本体アウトライン半径0.645から離して配置）
+      const heartGeo = createSimpleHeartGeometry(0.0095, 0.040);
+      const heartOutlineMat = new THREE.MeshBasicMaterial({ color: 0x450b20, side: THREE.BackSide });
+      const heartMatDeep = new THREE.MeshBasicMaterial({ color: 0xff5fa8 });
+      const heartMatSoft = new THREE.MeshBasicMaterial({ color: 0xff8bc4 });
+      const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const shineGeo = new THREE.CircleGeometry(0.022, 12);
+
+      const floatHearts = [];
+      const addHeart = (pos, rot, scale, mat, bobAmp, bobSpeed, swayAmp, phase) => {
+        const holder = new THREE.Group();
+        holder.position.set(pos[0], pos[1], pos[2]);
+        holder.rotation.set(rot[0], rot[1], rot[2]);
+        holder.scale.setScalar(scale);
+        holder.add(createFloatingCuteHeartMesh(heartGeo, mat, heartOutlineMat, shineMat, shineGeo));
+        outfitGroup.add(holder);
+        floatHearts.push({
+          holder,
+          baseY: pos[1],
+          baseRotZ: rot[2],
+          baseRotY: rot[1],
+          bobAmp,
+          bobSpeed,
+          swayAmp,
+          phase
+        });
+      };
+
+      // 右上：大きめピンクハート
+      addHeart([0.74, 0.62, 0.14], [0.04, -0.18, -0.22], 1.00, heartMatDeep, 0.046, 2.2, 0.10, 0.0);
+      // 左上：中ピンクハート
+      addHeart([-0.82, 0.48, 0.16], [0.04, 0.18, 0.24], 0.80, heartMatSoft, 0.050, 2.6, 0.12, 1.3);
+      // 左下：中ピンクハート
+      addHeart([-0.78, -0.34, 0.16], [0.02, 0.16, 0.16], 0.78, heartMatDeep, 0.042, 2.0, 0.09, 2.6);
+      // 手前下：小ピンクハート（口を避けて床より上に浮かせる）
+      addHeart([-0.18, -0.50, 0.52], [0.16, 0.08, -0.12], 0.56, heartMatSoft, 0.032, 2.8, 0.11, 3.8);
+      // 右下：小ピンクハート（まいまいとハートちゃんの間の下側）
+      addHeart([0.68, -0.44, 0.34], [0.06, -0.14, 0.14], 0.54, heartMatSoft, 0.038, 2.4, 0.12, 5.0);
+
+      group.add(outfitGroup);
+
+      return function updateHeartCute(t, dt = 0.016) {
+        const safeDt = Math.min(0.05, Math.max(0, dt));
+
+        // ハートちゃんの定位置ふわふわ浮遊・傾き・羽ばたき
+        const bob = Math.sin(t * 2.2) * 0.12;
+        buddy.root.position.y = buddyBaseY + bob;
+        buddy.root.rotation.y = buddyBaseYaw + Math.sin(t * 1.1) * 0.12;
+        buddy.bodyGroup.rotation.z = Math.sin(t * 2.1) * 0.09;
+        buddy.bodyGroup.rotation.x = Math.cos(t * 1.6) * 0.07;
+
+        const flap = Math.sin(t * 6.8) * 0.42;
+        buddy.leftWingPivot.rotation.y = 0.35 + flap;
+        buddy.leftWingPivot.rotation.z = Math.sin(t * 6.8) * 0.14;
+        buddy.rightWingPivot.rotation.y = -0.35 - flap;
+        buddy.rightWingPivot.rotation.z = -Math.sin(t * 6.8) * 0.14;
+
+        // まばたき & 表情切替（happy / wink / normal）
+        let needRedraw = false;
+        buddyBlinkTimer -= safeDt;
+        if (buddyBlinkTimer <= 0) {
+          buddyBlinking = !buddyBlinking;
+          buddyBlinkTimer = buddyBlinking ? 0.11 : 2.3 + Math.random() * 2.4;
+          needRedraw = true;
+        }
+        buddyMoodTimer -= safeDt;
+        if (buddyMoodTimer <= 0) {
+          buddyMoodTimer = 2.6 + Math.random() * 2.2;
+          const next = buddyExpr === 'happy' ? 'wink' : (buddyExpr === 'wink' ? 'normal' : 'happy');
+          if (next !== buddyExpr) {
+            buddyExpr = next;
+            needRedraw = true;
+          }
+        }
+        if (needRedraw) {
+          drawHeartBuddyTexture(buddy.ctx, buddy.texture, buddyExpr, buddyBlinking);
+        }
+
+        // 周囲のピンクハート浮遊
+        for (let i = 0; i < floatHearts.length; i++) {
+          const item = floatHearts[i];
+          item.holder.position.y = item.baseY + Math.sin(t * item.bobSpeed + item.phase) * item.bobAmp;
+          item.holder.rotation.z = item.baseRotZ + Math.sin(t * (item.bobSpeed * 0.7) + item.phase) * item.swayAmp;
+          item.holder.rotation.y = item.baseRotY + Math.cos(t * (item.bobSpeed * 0.5) + item.phase) * (item.swayAmp * 0.9);
+        }
+      };
+    }
+  });
+
   return {
     register,
     has,

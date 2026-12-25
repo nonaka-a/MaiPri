@@ -184,7 +184,7 @@ window.MaimaiModel = (() => {
     rWing.add(rightOut);
     group.add(rWing);
 
-    attachOutfitParts(group, card);
+    const updateOutfit = attachOutfitParts(group, card);
 
     return {
       group,
@@ -192,7 +192,8 @@ window.MaimaiModel = (() => {
       faceCtx: fCtx,
       faceTexture: fTexture,
       leftWingPivot: lWing,
-      rightWingPivot: rWing
+      rightWingPivot: rWing,
+      updateOutfit
     };
   }
 

@@ -236,6 +236,36 @@ window.CardData = (() => {
       cardLight: '#fff5f7',
       cardDark: '#6e1026',
       ringColor: 0xff5c8a
+    },
+    {
+      id: 17,
+      cardNo: 'CS-008',
+      type: 'costume',
+      costumeName: 'キラキラメロディ',
+      rarity: 3,
+      kirakiraPower: 1240,
+      outfitKey: 'kirakiraMelody',
+      markerCode: ['0000', '0000', '0010', '1001'],
+      cardAccent: '#ff5cb0',
+      cardAccent2: '#38c8ff',
+      cardLight: '#fff5fb',
+      cardDark: '#124e8a',
+      ringColor: 0xff70c2
+    },
+    {
+      id: 18,
+      cardNo: 'CS-009',
+      type: 'costume',
+      costumeName: 'ハートキュート',
+      rarity: 3,
+      kirakiraPower: 1243,
+      outfitKey: 'heartCute',
+      markerCode: ['1111', '1111', '1011', '0101'],
+      cardAccent: '#f4538a',
+      cardAccent2: '#ff9ec4',
+      cardLight: '#fff0f6',
+      cardDark: '#7a123c',
+      ringColor: 0xff6ea8
     }
   ];
 
