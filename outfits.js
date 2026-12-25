@@ -2137,26 +2137,17 @@ window.MaimaiOutfits = (() => {
       bandOut.rotation.x = Math.PI * 0.5;
       outfitGroup.add(bandOut);
 
-      // ベルト中央の丸いバックル飾り（親Groupで扁平化・位置調整）
-      const buckleGroup = new THREE.Group();
-      buckleGroup.position.set(0, beltY, 0.562);
-      buckleGroup.rotation.x = 0.22;
-      buckleGroup.scale.set(1, 1, 0.58);
-
-      const buckleTex = createGoldRoundBuckleTexture();
-      const buckleGeo = new THREE.SphereGeometry(0.092, 22, 20);
-      const buckleMesh = new THREE.Mesh(buckleGeo, new THREE.MeshBasicMaterial({ map: buckleTex }));
-      buckleMesh.rotation.y = -Math.PI * 0.5;
-      buckleGroup.add(buckleMesh);
-
-      const buckleOut = new THREE.Mesh(buckleGeo, outlineMat);
-      buckleOut.scale.setScalar(1.20);
-      buckleGroup.add(buckleOut);
-      outfitGroup.add(buckleGroup);
-
-      // 2. 周囲に浮かぶ立体音符・ト音記号
+      // 2. 周囲に浮かぶ立体音符・ト音記号用マテリアル
       const pinkNoteMat = new THREE.MeshBasicMaterial({ color: 0xff62b2 });
       const blueNoteMat = new THREE.MeshBasicMaterial({ color: 0x3ec8ff });
+
+      // ベルト中央の小さなト音記号バックル（黄色・球面に沿わせて配置）
+      const buckleGroup = new THREE.Group();
+      buckleGroup.position.set(0, beltY + 0.004, 0.588);
+      buckleGroup.rotation.x = 0.36;
+      buckleGroup.scale.set(0.35, 0.35, 0.28);
+      buckleGroup.add(createTrebleClefMesh(bandMat, outlineMat));
+      outfitGroup.add(buckleGroup);
 
       const floaters = [];
       const addFloater = (mesh, pos, rot, scale, bobAmp, bobSpeed, swayAmp, phase) => {
